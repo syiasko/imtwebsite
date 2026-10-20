@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useData } from "../../context/DataContext";
 import { useToast } from "../../context/ToastContext";
 import { ConfirmDialog } from "../../components/Modal";
-import { isCurrentAdmin } from "../Admin";
+import { useIsAdmin } from "../Admin";
 
 const STATUS_NEW = "New";
 const STATUS_READ = "Read";
@@ -74,7 +74,7 @@ export default function AdminMessages() {
   const [filter, setFilter] = useState("all");
   const [openId, setOpenId] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
-  const isAdmin = isCurrentAdmin();
+  const isAdmin = useIsAdmin();
 
   const counts = useMemo(() => {
     const c = { all: messages.length, [STATUS_NEW]: 0, [STATUS_READ]: 0, [STATUS_REPLIED]: 0 };

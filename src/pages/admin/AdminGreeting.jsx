@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useData } from "../../context/DataContext";
-import { ADMIN_BASE_PATH, isCurrentAdmin } from "../Admin";
+import { ADMIN_BASE_PATH, useIsAdmin } from "../Admin";
 
 export default function AdminGreeting() {
-  if (!isCurrentAdmin()) {
+  const isAdmin = useIsAdmin();
+  if (!isAdmin) {
     return (
       <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center">
         <p className="text-4xl">🔒</p>
