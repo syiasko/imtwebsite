@@ -1,17 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
+import { getIdToken } from "./firebaseAuth";
 
 export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 export const MEDIA_BASE_URL = import.meta.env.VITE_MEDIA_BASE_URL || "";
 
-// The admin session lasts for the browser tab, like before.
+// Staff sign in with Firebase Auth; Supabase accepts the Firebase ID token
+// through Third-Party Auth (supabase.auth.* is unavailable in this mode).
 export const supabase = createClient(
   SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-  {
-    auth: {
-      storage: typeof window !== "undefined" ? window.sessionStorage : undefined,
-      persistSession: true,
-      autoRefreshToken: true,
-    },
-  }
+  { accessToken: getIdToken }
 );

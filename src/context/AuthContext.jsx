@@ -1,42 +1,66 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { fetchProfile } from "../lib/api";
-import { staffEmail } from "../lib/staff";
+import { hasStoredSession, loadAuth } from "../lib/firebaseAuth";
+import { ADMIN_BASE_PATH, staffEmail } from "../lib/staff";
 
 const AuthContext = createContext(null);
 
-// Supabase auth errors → messages for the login and password forms.
+// Firebase Auth errors → messages for the login and password forms.
 export const authErrorMessage = (err) => {
-  const code = err?.code || "";
-  const msg = err?.message || "";
-  if (code === "invalid_credentials" || /invalid login credentials/i.test(msg)) {
-    return "Username atau password salah.";
+  switch (err?.code) {
+    case "auth/invalid-credential":
+    case "auth/invalid-login-credentials":
+    case "auth/user-not-found":
+    case "auth/wrong-password":
+    case "auth/invalid-email":
+      return "Username atau password salah.";
+    case "wrong_current_password":
+      return "Password lama salah.";
+    case "auth/too-many-requests":
+      return "Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.";
+    case "auth/network-request-failed":
+      return "Tidak ada koneksi ke server. Periksa internet lalu coba lagi.";
+    case "auth/operation-not-allowed":
+      return "Login username/password belum diaktifkan di Firebase Console (Authentication, Sign-in method, Email/Password).";
+    case "auth/weak-password":
+      return "Password minimal 6 karakter.";
+    case "auth/requires-recent-login":
+      return "Sesi sudah lama. Logout lalu login lagi sebelum mengganti password.";
+    default:
+      return err?.message || "Terjadi kesalahan.";
   }
-  if (code === "over_request_rate_limit" || err?.status === 429) {
-    return "Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.";
-  }
-  if (code === "weak_password") return "Password minimal 6 karakter.";
-  if (code === "same_password") return "Password baru sama dengan password lama.";
-  if (/fetch|network/i.test(msg)) {
-    return "Tidak ada koneksi ke server. Periksa internet lalu coba lagi.";
-  }
-  return msg || "Terjadi kesalahan.";
 };
 
 // status: "loading" | "signedOut" | "signedIn" | "noAccess"
 // A signed-in user only gets into the panel when profiles has a row with a
 // known role; the database policies enforce the same check server-side.
+// Firebase Auth loads only on the admin pages or for a tab that is still
+// signed in, so visitors never download it.
 export function AuthProvider({ children }) {
-  const [session, setSession] = useState(undefined);
+  const { pathname } = useLocation();
+  const needsAuth = pathname.startsWith(ADMIN_BASE_PATH) || hasStoredSession();
+  const [user, setUser] = useState(undefined);
   const [profile, setProfile] = useState(undefined);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
-  }, []);
+    if (!needsAuth) {
+      setUser((u) => (u === undefined ? null : u));
+      return undefined;
+    }
+    let unsub = () => {};
+    let cancelled = false;
+    loadAuth().then(({ sdk, auth }) => {
+      if (!cancelled) unsub = sdk.onAuthStateChanged(auth, setUser);
+    });
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [needsAuth]);
 
-  const uid = session?.user?.id || null;
+  const uid = user?.uid || null;
 
   useEffect(() => {
     if (!uid) {
@@ -70,7 +94,7 @@ export function AuthProvider({ children }) {
   const role = profile?.role;
   const hasRole = role === "admin" || role === "editor";
   const status =
-    session === undefined || (uid && profile === undefined)
+    user === undefined || (uid && profile === undefined)
       ? "loading"
       : !uid
         ? "signedOut"
@@ -79,28 +103,30 @@ export function AuthProvider({ children }) {
           : "noAccess";
 
   const signIn = useCallback(async (username, password) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email: staffEmail(username),
-      password,
-    });
-    if (error) throw error;
+    const { sdk, auth } = await loadAuth();
+    await sdk.signInWithEmailAndPassword(auth, staffEmail(username), password);
   }, []);
 
-  const signOut = useCallback(() => supabase.auth.signOut(), []);
+  const signOut = useCallback(async () => {
+    const { sdk, auth } = await loadAuth();
+    await sdk.signOut(auth);
+  }, []);
 
-  const changePassword = useCallback(
-    async (currentPassword, newPassword) => {
-      const email = session?.user?.email;
-      if (!email) throw new Error("Belum login.");
-      const check = await supabase.auth.signInWithPassword({ email, password: currentPassword });
-      if (check.error) {
-        throw Object.assign(new Error("Password lama salah."), { code: "wrong_current_password" });
-      }
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) throw error;
-    },
-    [session]
-  );
+  const changePassword = useCallback(async (currentPassword, newPassword) => {
+    const { sdk, auth } = await loadAuth();
+    const current = auth.currentUser;
+    if (!current?.email) throw new Error("Belum login.");
+    try {
+      await sdk.reauthenticateWithCredential(
+        current,
+        sdk.EmailAuthProvider.credential(current.email, currentPassword)
+      );
+    } catch (err) {
+      if (err?.code === "auth/too-many-requests") throw err;
+      throw Object.assign(new Error("Password lama salah."), { code: "wrong_current_password" });
+    }
+    await sdk.updatePassword(current, newPassword);
+  }, []);
 
   const value = useMemo(
     () => ({

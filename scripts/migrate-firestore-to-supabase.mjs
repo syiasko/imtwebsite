@@ -7,7 +7,7 @@
 // REST API. Contact messages aren't public, so they come from a JSON export
 // ([{ name, email, phone, company, subject, message, status, created_at,
 // updated_at }]). Panel users can't keep their old passwords (the old hashes
-// are unsalted SHA-256, which Supabase Auth can't import): each listed user
+// are unsalted SHA-256): each listed user
 // ([{ username, name, role }]) gets a random temporary password written to
 // --passwords-out. Re-running is safe: rows are upserted by id and photos
 // already migrated (same source hash) are reused.

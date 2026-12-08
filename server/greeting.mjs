@@ -1,6 +1,7 @@
 // The signage TV app reads settings/greeting from Firestore, so the greeting
 // is written there with the Firebase Admin SDK (FIREBASE_SERVICE_ACCOUNT).
 import { HttpError } from "./http.mjs";
+import { firestore } from "./firebase.mjs";
 
 export const GREETING_FIELDS = {
   isActive: "boolean",
@@ -11,31 +12,6 @@ export const GREETING_FIELDS = {
   guestCompany: "string",
 };
 const GENDERS = ["Bapak", "Ibu", "Bapak/Ibu"];
-
-let dbPromise = null;
-const firestore = () => {
-  if (!dbPromise) {
-    if (!process.env.FIREBASE_SERVICE_ACCOUNT && !process.env.FIRESTORE_EMULATOR_HOST) {
-      throw new HttpError(503, "FIREBASE_SERVICE_ACCOUNT belum di-set di server, greeting tidak bisa disimpan.");
-    }
-    dbPromise = (async () => {
-      const { cert, getApps, initializeApp } = await import("firebase-admin/app");
-      const { getFirestore } = await import("firebase-admin/firestore");
-      const app =
-        getApps()[0] ||
-        initializeApp(
-          process.env.FIRESTORE_EMULATOR_HOST
-            ? { projectId: "imtwebsite-ddf59" }
-            : { credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) }
-        );
-      return getFirestore(app);
-    })().catch((err) => {
-      dbPromise = null;
-      throw err;
-    });
-  }
-  return dbPromise;
-};
 
 export const cleanGreetingPatch = (patch) => {
   const out = {};

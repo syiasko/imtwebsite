@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useData } from "../context/DataContext";
 import { authErrorMessage, useAuth } from "../context/AuthContext";
+import { ADMIN_BASE_PATH } from "../lib/staff";
 
-export const ADMIN_BASE_PATH = "/dapurnyaimt";
+export { ADMIN_BASE_PATH };
 
 export const useIsAdmin = () => useAuth().isAdmin;
 

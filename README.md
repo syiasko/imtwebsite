@@ -12,8 +12,9 @@ Single-page React app untuk showcase **PT. INDRAPRASTA MULIA TEKNIK** (IMT Karos
 - Halaman kontak dengan Google Maps embed + WhatsApp CTA
 
 ### Admin Panel (`/dapurnyaimt`)
-- Login username + password lewat Supabase Auth; role **admin** dan **editor**
-  disimpan di tabel `profiles` dan diperiksa oleh row level security (RLS)
+- Login username + password lewat Firebase Auth; Supabase menerima token
+  Firebase (Third-Party Auth). Role **admin** dan **editor** disimpan di tabel
+  `profiles` dan diperiksa oleh row level security (RLS)
 - **Kategori** — CRUD kategori kendaraan
 - **Kendaraan** — CRUD unit dengan upload foto (ke R2), spec key/value, fitur unggulan
 - **Company Setting** — identitas perusahaan, kontak, YouTube, Google Maps, katalog PDF (ke R2)
@@ -58,19 +59,54 @@ aktif. Token bertindak sebagai akun pembuatnya, dengan role-nya. Lihat
 
 1. **Supabase**: terapkan skema dengan
    `npx supabase db push --db-url "$SUPABASE_DB_URL"`. Di dashboard
-   Authentication, matikan **Allow new users to sign up**; akun dibuat dari
-   panel (Pengguna) lewat `api/admin-users.js`.
-2. **R2**: bucket `imt-website-media`; hubungkan custom domain
+   Authentication, Sign In / Providers, Third-Party Auth: tambahkan
+   **Firebase** dengan project ID `imtwebsite-ddf59`. Matikan juga **Allow new
+   users to sign up** (Supabase Auth tidak dipakai lagi).
+2. **Firebase**: Authentication, Sign-in method: aktifkan **Email/Password**
+   (biarkan **Anonymous** aktif, aplikasi kiosk memakainya). Akun dibuat dari
+   panel (Pengguna) lewat `api/admin-users.js`, yang juga memasang claim
+   `role: authenticated` yang diwajibkan Supabase.
+3. **R2**: bucket `imt-website-media`; hubungkan custom domain
    `artu.imtindonesia.com` (R2, bucket, Settings, Custom Domains). Jangan
    pakai URL `r2.dev`: sebagian ISP di Indonesia memblokirnya.
-3. **Vercel env**: isi semua variabel server di `.env.example`
+4. **Vercel env**: isi semua variabel server di `.env.example`
    (`SUPABASE_SECRET_KEY`, `R2_*`, `MEDIA_BASE_URL`, `FIREBASE_SERVICE_ACCOUNT`).
+   `FIREBASE_SERVICE_ACCOUNT` wajib: server memakainya untuk memeriksa login.
    Variabel `VITE_*` publik sudah ada di `.env.production`.
-4. **Firestore rules**: `firebase deploy --only firestore:rules` (hanya greeting
+5. **Firestore rules**: `firebase deploy --only firestore:rules` (hanya greeting
    yang bisa dibaca; semua tulis lewat server).
+6. **Heartbeat Supabase**: `api/heartbeat.js` menjalankan satu query kecil
+   setiap 5 hari (jadwal `supabase-heartbeat` di `vercel.json`, jam 03.00 WIB)
+   supaya project free plan tidak di-pause. Hanya aktif di Production; riwayat
+   dan tombol **Run Schedule** ada di dashboard Vercel, menu Schedules.
+7. **Lindungi kuota free plan dari lonjakan bot** (sekali, di dashboard):
+   - Vercel, Firewall: aktifkan **Bot Protection** dan **AI Bots** (managed
+     rules), lalu buat rate limit untuk path `/api/` per IP.
+   - Cloudflare, zona `imtindonesia.com`: aktifkan **Bot Fight Mode**; buat
+     rate limiting rule untuk host `artu.imtindonesia.com`; di Billing,
+     Notifications, pasang alert pemakaian R2. R2 satu-satunya layanan di sini
+     yang bisa menagih biaya kalau melewati kuota gratis.
 
-Username login dipetakan ke email `<username>@staff.imt-karoseri.invalid`.
-Domain `.invalid` tidak bisa menerima email, jadi tidak ada email yang terkirim.
+### Pencegahan lonjakan traffic di kode
+
+- Pengunjung memuat katalog dari `api/catalog.js` yang di-cache CDN Vercel
+  5 menit, bukan query Supabase per kunjungan. Kalau Supabase mati, salinan
+  terakhir tetap disajikan sampai 7 hari. Perubahan dari panel terlihat
+  pengunjung paling lambat 5 menit; staf membaca Supabase langsung.
+- Form kontak lewat `api/contact.js` dengan BotID. Browser tidak bisa insert
+  langsung ke `contact_messages` (migrasi `20261208000000_contact_via_api.sql`).
+- Firestore (greeting) dan SDK-nya hanya dimuat di panel admin, jadi
+  pengunjung tidak memakai kuota Firestore.
+- Foto dan PDF di R2 punya `Cache-Control: immutable` 1 tahun, jadi disajikan
+  dari cache Cloudflare tanpa membaca R2 lagi.
+
+Username login dipetakan ke email `<username>@imtwebsite-ddf59.firebaseapp.com`
+di Firebase Auth. Tidak ada email yang dikirim ke alamat itu.
+
+Pindah login dari Supabase Auth ke Firebase Auth (sekali, setelah migrasi
+`20261208000100_firebase_auth.sql`):
+`node --env-file=.env.local scripts/move-staff-to-firebase-auth.mjs --apply`.
+Password user tetap sama (hash bcrypt diimpor ke Firebase).
 
 Migrasi dari Firestore (sudah dijalankan sekali, aman diulang):
 `node --env-file=.env.local scripts/migrate-firestore-to-supabase.mjs`
@@ -94,8 +130,9 @@ mcp/tools.mjs        tools MCP (dipakai api/mcp.js)
 scripts/             migrasi Firestore -> Supabase + R2
 supabase/migrations/ skema + RLS
 src/
-  lib/               supabase.js (client), api.js (akses data), media.js, staff.js
-  firebase/config.js greeting (Firestore) + Analytics
-  context/           AuthContext (Supabase Auth), DataContext (data + aksi)
+  lib/               supabase.js (client), api.js (akses data), media.js, staff.js,
+                     firebaseAuth.js (login, dimuat hanya di panel)
+  firebase/config.js Analytics; greeting (Firestore) dimuat di panel
+  context/           AuthContext (Firebase Auth), DataContext (data + aksi)
   pages/             halaman publik + admin/ (panel)
 ```

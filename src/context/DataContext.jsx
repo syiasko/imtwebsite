@@ -63,33 +63,43 @@ export function DataProvider({ children }) {
     []
   );
 
-  // Public catalog: one query per table, then served from memory.
+  // Public catalog: one CDN-cached request, then served from memory.
   useEffect(() => {
-    Promise.all([reload.categories(), reload.vehicles(), reload.company()])
-      .then(() => setLoadError(null))
+    api
+      .fetchPublicCatalog()
+      .then((data) => {
+        setCategories(data.categories);
+        setVehicles(data.vehicles);
+        setCompany(normalizeCompany(data.company));
+        setLoadError(null);
+      })
       .catch((err) => {
         console.error("Gagal memuat data:", err);
         setLoadError(err);
       })
       .finally(() => setLoading(false));
-  }, [reload]);
+  }, []);
 
   // The greeting stays in Firestore because the signage TV reads it there.
-  useEffect(
-    () =>
-      api.subscribeGreeting(
-        (data) => data && setGreeting((prev) => ({ ...prev, ...data })),
-        (err) => console.error("Greeting subscription error:", err)
-      ),
-    []
-  );
+  // Only the admin panel shows it, so visitors never touch Firestore.
+  useEffect(() => {
+    if (!isAdmin) return undefined;
+    return api.subscribeGreeting(
+      (data) => data && setGreeting((prev) => ({ ...prev, ...data })),
+      (err) => console.error("Greeting subscription error:", err)
+    );
+  }, [isAdmin]);
 
-  // Staff see live changes (other admins, AI agents) without reloading.
+  // Staff see live changes (other admins, AI agents) without reloading, and
+  // read Supabase directly instead of the cached copy visitors get.
   useEffect(() => {
     if (!isStaff) {
       setMessages([]);
       return undefined;
     }
+    Promise.all([reload.categories(), reload.vehicles(), reload.company()]).catch((err) =>
+      console.error("Gagal memuat data terbaru:", err)
+    );
     reload.messages().catch((err) => console.error("Pesan gagal dimuat:", err));
     const byTable = {
       categories: reload.categories,

@@ -1,7 +1,6 @@
 // Firebase now only serves the signage greeting (settings/greeting, read by
 // the TV app) and Analytics. Catalog data, auth and media moved to Supabase/R2.
 import { initializeApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
 import { getAnalytics, isSupported, logEvent } from "firebase/analytics";
 
 export const firebaseConfig = {
@@ -15,7 +14,6 @@ export const firebaseConfig = {
 };
 
 export const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
 
 let analyticsPromise = null;
 const getAnalyticsLazy = async () => {

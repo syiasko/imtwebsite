@@ -2,6 +2,7 @@
 // security, so every caller checks the acting user's role first.
 import { createClient } from "@supabase/supabase-js";
 import { HttpError, bearer } from "./http.mjs";
+import { firebaseAuth } from "./firebase.mjs";
 
 let client = null;
 export const supabaseAdmin = () => {
@@ -21,15 +22,18 @@ export const must = ({ data, error }) => {
   return data;
 };
 
-// Resolves the panel user behind "Authorization: Bearer <supabase access token>".
+// Resolves the panel user behind "Authorization: Bearer <Firebase ID token>".
 export const requireStaff = async (req, { admin = false } = {}) => {
   const token = bearer(req);
   if (!token) throw new HttpError(401, "Belum login.");
-  const sb = supabaseAdmin();
-  const { data, error } = await sb.auth.getUser(token);
-  if (error || !data?.user) throw new HttpError(401, "Sesi login tidak valid. Login ulang.");
+  // Reject anything that isn't JWT-shaped before spending a verification call.
+  if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) throw new HttpError(401, "Sesi login tidak valid. Login ulang.");
+  // verifyIdToken checks the signature and that the token was issued for our
+  // Firebase project, so tokens from other Firebase projects are refused.
+  const decoded = await (await firebaseAuth()).verifyIdToken(token).catch(() => null);
+  if (!decoded) throw new HttpError(401, "Sesi login tidak valid. Login ulang.");
   const profile = must(
-    await sb.from("profiles").select("id, username, role").eq("id", data.user.id).maybeSingle()
+    await supabaseAdmin().from("profiles").select("id, username, role").eq("id", decoded.uid).maybeSingle()
   );
   if (!profile || !["admin", "editor"].includes(profile.role)) {
     throw new HttpError(403, "Akun ini tidak punya akses ke panel admin.");

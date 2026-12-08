@@ -1,8 +1,9 @@
 // Browser data access: Supabase for catalog/settings/messages/users/tokens,
 // R2 (through /api/media) for files, Firestore only for the signage greeting.
+// Visitors read the catalog through the CDN cache (api/catalog.js) instead.
 // Rows are mapped to the camelCase shapes the UI has always used.
-import { doc, onSnapshot } from "firebase/firestore";
-import { db as firestore } from "../firebase/config";
+import { app as firebaseApp } from "../firebase/config";
+import { getIdToken } from "./firebaseAuth";
 import { MEDIA_BASE_URL, supabase } from "./supabase";
 import { mediaKey, mediaUrl } from "./media";
 
@@ -11,14 +12,14 @@ const must = ({ data, error }) => {
   return data;
 };
 
-// Calls our own /api/* functions with the current Supabase session.
+// Calls our own /api/* functions with the current Firebase ID token.
 export const apiFetch = async (path, body) => {
-  const { data } = await supabase.auth.getSession();
+  const token = await getIdToken();
   const res = await fetch(path, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify(body),
   });
@@ -67,6 +68,25 @@ export const fetchCategories = async () =>
 export const fetchVehicles = async () =>
   must(await supabase.from("vehicles").select("*").order("id")).map(toVehicle);
 
+// Visitors load the CDN-cached copy from api/catalog.js. Plain `vite` has no
+// api/ routes, so local dev falls back to querying Supabase directly.
+export const fetchPublicCatalog = async () => {
+  try {
+    const res = await fetch("/api/catalog");
+    if (!res.ok) throw new Error(`Katalog gagal dimuat (${res.status}).`);
+    const data = await res.json();
+    return { ...data, vehicles: data.vehicles.map(toVehicle) };
+  } catch (err) {
+    if (!import.meta.env.DEV) throw err;
+    const [categories, vehicles, company] = await Promise.all([
+      fetchCategories(),
+      fetchVehicles(),
+      fetchCompany(),
+    ]);
+    return { categories, vehicles, company };
+  }
+};
+
 export const saveCategory = async (category) =>
   must(await supabase.from("categories").upsert(category));
 
@@ -101,12 +121,25 @@ export const saveCompany = async (patch) => {
 };
 
 // --- Greeting (Firestore, read by the signage TV) -------------------------
-export const subscribeGreeting = (cb, onError) =>
-  onSnapshot(
-    doc(firestore, "settings", "greeting"),
-    (snap) => cb(snap.exists() ? snap.data() : null),
-    (err) => onError?.(err)
-  );
+// The Firestore SDK is loaded only here (admin panel), not for visitors.
+export const subscribeGreeting = (cb, onError) => {
+  let unsub = () => {};
+  let cancelled = false;
+  import("firebase/firestore")
+    .then(({ doc, getFirestore, onSnapshot }) => {
+      if (cancelled) return;
+      unsub = onSnapshot(
+        doc(getFirestore(firebaseApp), "settings", "greeting"),
+        (snap) => cb(snap.exists() ? snap.data() : null),
+        (err) => onError?.(err)
+      );
+    })
+    .catch((err) => onError?.(err));
+  return () => {
+    cancelled = true;
+    unsub();
+  };
+};
 
 export const saveGreeting = (patch) => apiFetch("/api/greeting", patch);
 
@@ -115,17 +148,16 @@ export const STATUS_NEW = "New";
 export const STATUS_READ = "Read";
 export const STATUS_REPLIED = "Replied";
 
-export const saveContactMessage = async (form) =>
-  must(
-    await supabase.from("contact_messages").insert({
-      name: form.name,
-      email: form.email || "",
-      phone: form.phone || "",
-      company: form.company || "",
-      subject: form.subject || "",
-      message: form.message,
-    })
-  );
+// Goes through api/contact.js (BotID check); visitors can't insert directly.
+export const saveContactMessage = (form) =>
+  apiFetch("/api/contact", {
+    name: form.name,
+    email: form.email || "",
+    phone: form.phone || "",
+    company: form.company || "",
+    subject: form.subject || "",
+    message: form.message,
+  });
 
 export const fetchMessages = async () =>
   must(
@@ -156,7 +188,7 @@ export const fetchProfiles = async () =>
     await supabase.from("profiles").select("id, username, name, role").order("username")
   );
 
-// Creating/removing accounts touches auth.users, so it runs server-side.
+// Creating/removing accounts touches Firebase Auth, so it runs server-side.
 export const adminUsers = (body) => apiFetch("/api/admin-users", body);
 
 // --- AI tokens ------------------------------------------------------------

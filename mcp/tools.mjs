@@ -13,7 +13,7 @@ import { MAX_PHOTOS, PHOTO_FULL, PHOTO_SMALL, mediaKey, mediaUrl } from "../src/
 import { must, supabaseAdmin } from "../server/supabase.mjs";
 import { deleteMediaKeys, newPhotoKey, putObject, smallKey } from "../server/r2.mjs";
 import { readGreeting, writeGreeting } from "../server/greeting.mjs";
-import { ROLES, createStaffUser } from "../server/users.mjs";
+import { ROLES, createStaffUser, deleteStaffUser } from "../server/users.mjs";
 
 // Public CDN domain of the R2 bucket (R2 custom domain, not r2.dev, which
 // some Indonesian ISPs block). A site-relative base is made absolute below.
@@ -41,7 +41,7 @@ const handler = (fn) => async (args) => {
   } catch (err) {
     const msg =
       err?.code === "permission-denied" || err?.code === 7
-        ? "Ditolak oleh Firestore rules: role akun ini tidak boleh melakukan aksi tersebut."
+        ? "Ditolak: role akun ini tidak boleh melakukan aksi tersebut."
         : err?.message || String(err);
     return { isError: true, content: [{ type: "text", text: msg }] };
   }
@@ -144,11 +144,7 @@ const store = {
     return must(await supabaseAdmin().from("settings").upsert({ id, data: { ...current, ...patch } }));
   },
   remove: async (name, id) => {
-    if (name === "users") {
-      const { error } = await supabaseAdmin().auth.admin.deleteUser(id);
-      if (error) throw error;
-      return;
-    }
+    if (name === "users") return deleteStaffUser(id);
     const gone = must(await supabaseAdmin().from(name).delete().eq("id", id).select());
     if (name === "vehicles") await deleteMediaKeys(gone.flatMap((r) => r.images || []));
   },

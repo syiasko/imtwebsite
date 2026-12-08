@@ -1,12 +1,12 @@
-// Panel account management (admin only). Accounts live in Supabase Auth with
-// a profiles row for username/name/role; both are changed together here.
+// Panel account management (admin only). Logins live in Firebase Auth with a
+// Supabase profiles row for username/name/role; see server/users.mjs.
 // POST { action: "create", username, password, name, role }
 // POST { action: "update", id, name, role }
 // POST { action: "reset-password", id, password }
 // POST { action: "delete", id }
 import { HttpError, jsonHandler } from "../server/http.mjs";
 import { must, requireStaff, supabaseAdmin } from "../server/supabase.mjs";
-import { ROLES, createStaffUser } from "../server/users.mjs";
+import { ROLES, createStaffUser, deleteStaffUser, resetStaffPassword } from "../server/users.mjs";
 
 export default jsonHandler(async (req, body) => {
   const me = await requireStaff(req, { admin: true });
@@ -37,18 +37,13 @@ export default jsonHandler(async (req, body) => {
     }
     case "reset-password": {
       const p = await target();
-      if (typeof body.password !== "string" || body.password.length < 6) {
-        throw new HttpError(400, "Password minimal 6 karakter.");
-      }
-      const { error } = await sb.auth.admin.updateUserById(p.id, { password: body.password });
-      if (error) throw new HttpError(400, error.message);
+      await resetStaffPassword(p.id, body.password);
       return { id: p.id, username: p.username };
     }
     case "delete": {
       const p = await target();
       if (p.id === me.uid) throw new HttpError(400, "Tidak bisa menghapus akun sendiri.");
-      const { error } = await sb.auth.admin.deleteUser(p.id); // profile + tokens cascade
-      if (error) throw new HttpError(400, error.message);
+      await deleteStaffUser(p.id);
       return { deleted: p.username };
     }
     default:

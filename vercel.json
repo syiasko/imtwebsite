@@ -5,5 +5,17 @@
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/heartbeat.js": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "supabase-heartbeat": {
+      "schedule": "0 3 */5 * *",
+      "timezone": "Asia/Jakarta",
+      "function": "api/heartbeat"
+    }
+  }
 }
