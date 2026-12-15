@@ -13,6 +13,7 @@ import { MAX_PHOTOS, PHOTO_FULL, PHOTO_SMALL, mediaKey, mediaUrl } from "../src/
 import { must, supabaseAdmin } from "../server/supabase.mjs";
 import { deleteMediaKeys, newPhotoKey, putObject, smallKey } from "../server/r2.mjs";
 import { readGreeting, writeGreeting } from "../server/greeting.mjs";
+import { sign } from "../server/signed.mjs";
 import { ROLES, createStaffUser, deleteStaffUser } from "../server/users.mjs";
 
 // Public CDN domain of the R2 bucket (R2 custom domain, not r2.dev, which
@@ -22,11 +23,13 @@ const MEDIA_BASE_URL = process.env.MEDIA_BASE_URL || process.env.VITE_MEDIA_BASE
 const STATUS_NEW = "New";
 const STATUSES = [STATUS_NEW, "Read", "Replied"];
 
-export const SERVER_INFO = { name: "imt-admin", version: "1.1.0" };
+export const SERVER_INFO = { name: "imt-admin", version: "1.2.0" };
 export const SERVER_INSTRUCTIONS =
   "Mengelola konten website IMT Karoseri (kategori, unit kendaraan, foto, pengaturan perusahaan, greeting signage, pesan kontak, pengguna panel). " +
   "Perubahan langsung tayang di website. Sebelum menghapus atau mengubah banyak data sekaligus, tampilkan dulu ringkasannya ke user dan minta konfirmasi. " +
-  "Pakai id dari tool list_* saat mengubah data.";
+  "Pakai id dari tool list_* saat mengubah data. " +
+  "Untuk foto: kalau kamu bisa membaca file foto user (agent di komputer), kirim lewat add_vehicle_photos. Di aplikasi chat (ChatGPT, Claude.ai, Gemini) foto yang dilampirkan user tidak bisa diteruskan ke tool, jadi buat link dengan create_photo_upload_link dan minta user mengunggah fotonya di sana. " +
+  "Katalog PDF (/katalog) dibuat otomatis dari unit; teks Tentang Kami di katalog ada di update_company_settings (aboutId, aboutEn).";
 
 const ok = (data) => ({
   content: [
@@ -440,6 +443,28 @@ export function registerTools(server, ctx) {
   );
 
   server.registerTool(
+    "create_photo_upload_link",
+    {
+      description:
+        "Create a one-hour link where the user uploads photos for one vehicle from their phone or computer. Use it in chat apps, where photos the user attaches cannot be passed to tools. Give the link to the user; after they say they are done, check with get_vehicle.",
+      inputSchema: { id: z.string().describe("Vehicle id or slug") },
+      annotations: writes,
+    },
+    handler(async ({ id }) => {
+      const s = await session();
+      const v = await findVehicle(id);
+      const ticket = sign("upload", { v: v.id, u: s.uid }, 60 * 60);
+      return {
+        vehicle: v.name,
+        photos: (v.images || []).length,
+        maxPhotos: MAX_PHOTOS,
+        uploadLink: `${SITE_URL}/unggah-foto#${ticket}`,
+        expiresInMinutes: 60,
+      };
+    })
+  );
+
+  server.registerTool(
     "arrange_vehicle_photos",
     {
       description:
@@ -494,22 +519,22 @@ export function registerTools(server, ctx) {
     mapsShareUrl: "Link share Google Maps",
     mapsPlaceQuery: "Nama tempat untuk peta (embed dibuat ulang otomatis)",
     mapsEmbedUrl: "URL embed peta custom",
+    aboutId: "Teks Tentang Kami (Bahasa Indonesia) di katalog PDF; kosong = disembunyikan",
+    aboutEn: "About Us text (English) in the PDF catalog; empty = hidden",
   };
 
   server.registerTool(
     "get_company_settings",
     {
-      description: "Read the company identity, contact, video, maps and catalog settings shown on the website.",
+      description: "Read the company identity, contact, video and maps settings shown on the website. The PDF catalog is generated from the products automatically (/katalog).",
       inputSchema: {},
       annotations: readOnly,
     },
     handler(async () => {
       await session();
-      const { passwordHash, catalogPdfUrl, ...rest } = (await store.get("settings", "company")) || {};
-      return {
-        ...rest,
-        catalogPdf: catalogPdfUrl || "none (website uses the printable catalog)",
-      };
+      const { passwordHash, catalogPdfUrl, catalogPdfName, ...rest } =
+        (await store.get("settings", "company")) || {};
+      return rest;
     })
   );
 
@@ -534,30 +559,6 @@ export function registerTools(server, ctx) {
       }
       await store.merge("settings", "company", changes);
       return { updated: Object.keys(changes) };
-    })
-  );
-
-  server.registerTool(
-    "set_catalog_pdf",
-    {
-      description:
-        "Set the downloadable catalog (admin only): link a PDF URL, or clear it so the site falls back to the printable catalog. To upload a new PDF file, use the panel's Company Setting page.",
-      inputSchema: {
-        url: z.string().url().optional().describe("PDF URL (e.g. Google Drive)"),
-        clear: z.boolean().optional(),
-      },
-      annotations: writes,
-    },
-    handler(async ({ url, clear }) => {
-      await requireAdmin();
-      if (!url === !clear) throw new Error("Isi salah satu: url atau clear.");
-      const previous = (await store.get("settings", "company"))?.catalogPdfUrl || "";
-      await store.merge("settings", "company", {
-        catalogPdfUrl: clear ? "" : url,
-        catalogPdfName: clear ? "" : decodeURIComponent(new URL(url).pathname.split("/").pop() || "katalog.pdf"),
-      });
-      await deleteMediaKeys([mediaKey(MEDIA_BASE_URL, previous)]);
-      return clear ? "Katalog PDF dihapus; website memakai katalog cetak." : { catalog: url };
     })
   );
 

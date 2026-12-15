@@ -4,7 +4,7 @@ import { useData } from "../context/DataContext";
 import { useT } from "../context/LanguageContext";
 import VehicleCard from "../components/VehicleCard";
 import YouTubeSection from "../components/YouTubeSection";
-import CatalogDownloadButton from "../components/CatalogDownloadButton";
+import CatalogLink from "../components/CatalogLink";
 import CategorySlider from "../components/CategorySlider";
 import { useLoadState } from "../components/LoadState";
 
@@ -34,9 +34,9 @@ export default function Home() {
               >
                 {t("hero.ctaProducts")}
               </Link>
-              <CatalogDownloadButton className="inline-flex items-center px-5 py-3 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold border border-white/20">
+              <CatalogLink className="inline-flex items-center px-5 py-3 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold border border-white/20">
                 {t("hero.ctaCatalog")}
-              </CatalogDownloadButton>
+              </CatalogLink>
             </div>
           </div>
 

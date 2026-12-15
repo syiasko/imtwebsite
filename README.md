@@ -8,7 +8,10 @@ Single-page React app untuk showcase **PT. INDRAPRASTA MULIA TEKNIK** (IMT Karos
 - Hero section + section YouTube embed di bawah hero
 - Showcase kendaraan per kategori dengan filter & search
 - Detail spesifikasi kendaraan + slideshow auto-play
-- Download katalog (file PDF custom yang diupload admin, atau fallback ke print)
+- Katalog produk (`/katalog`): dibuat otomatis dari daftar kategori dan unit
+  dalam format A4 landscape (mengikuti IMT Catalogue 2023). Pengunjung melihat
+  pratinjaunya lalu menyimpannya sebagai PDF lewat tombol Download PDF; tidak
+  ada file PDF yang perlu diupload
 - Halaman kontak dengan Google Maps embed + WhatsApp CTA
 
 ### Admin Panel (`/dapurnyaimt`)
@@ -17,7 +20,7 @@ Single-page React app untuk showcase **PT. INDRAPRASTA MULIA TEKNIK** (IMT Karos
   `profiles` dan diperiksa oleh row level security (RLS)
 - **Kategori** — CRUD kategori kendaraan
 - **Kendaraan** — CRUD unit dengan upload foto (ke R2), spec key/value, fitur unggulan
-- **Company Setting** — identitas perusahaan, kontak, YouTube, Google Maps, katalog PDF (ke R2)
+- **Company Setting** — identitas perusahaan, kontak, YouTube, Google Maps
 - **Greeting** — teks sambutan TV signage
 - **Pengguna** (admin) — tambah user, ubah nama/role, atur ulang password, hapus
 - **Akses AI** — token untuk AI agent (lihat di bawah)
@@ -36,8 +39,8 @@ aktif. Token bertindak sebagai akun pembuatnya, dengan role-nya. Lihat
   (palette `primary #00428f` / `secondary #feae00`)
 - **Supabase** (Postgres + Auth): katalog, pengaturan, pesan kontak, akun, token AI.
   Skema dan RLS di `supabase/migrations/`
-- **Cloudflare R2**: foto unit (ukuran penuh 1600 px dan kecil 640 px) dan
-  katalog PDF, dilayani lewat CDN di `https://artu.imtindonesia.com`
+- **Cloudflare R2**: foto unit (ukuran penuh 1600 px dan kecil 640 px),
+  dilayani lewat CDN di `https://artu.imtindonesia.com`
 - **Firebase**: hanya greeting signage (`settings/greeting` di Firestore, dibaca
   aplikasi TV) dan Analytics
 - **Vercel**: hosting + fungsi `api/` (upload media, akun, greeting, MCP)
@@ -97,7 +100,7 @@ aktif. Token bertindak sebagai akun pembuatnya, dengan role-nya. Lihat
   langsung ke `contact_messages` (migrasi `20261208000000_contact_via_api.sql`).
 - Firestore (greeting) dan SDK-nya hanya dimuat di panel admin, jadi
   pengunjung tidak memakai kuota Firestore.
-- Foto dan PDF di R2 punya `Cache-Control: immutable` 1 tahun, jadi disajikan
+- Foto di R2 punya `Cache-Control: immutable` 1 tahun, jadi disajikan
   dari cache Cloudflare tanpa membaca R2 lagi.
 
 Username login dipetakan ke email `<username>@imtwebsite-ddf59.firebaseapp.com`

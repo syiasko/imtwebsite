@@ -10,6 +10,7 @@ import { SERVER_INFO, SERVER_INSTRUCTIONS, registerTools } from "../mcp/tools.mj
 import { readJson, sendJson } from "../server/http.mjs";
 import { must, supabaseAdmin } from "../server/supabase.mjs";
 import { hashSecret, parseToken } from "../src/utils/aiToken.js";
+import { requestOrigin } from "../server/signed.mjs";
 
 // last_used_at is rewritten at most this often, to spare database writes.
 const TOUCH_INTERVAL_MS = 60 * 1000;
@@ -17,9 +18,11 @@ const TOUCH_INTERVAL_MS = 60 * 1000;
 const rpcError = (res, status, message, headers = {}) =>
   sendJson(res, status, { jsonrpc: "2.0", error: { code: -32001, message }, id: null }, headers);
 
-const unauthorized = (res, message) =>
+// resource_metadata points OAuth clients (chat apps) at the login flow in
+// api/oauth/[op].js; agents with a pasted token never get here.
+const unauthorized = (req, res, message) =>
   rpcError(res, 401, message, {
-    "WWW-Authenticate": 'Bearer realm="imt-admin", error="invalid_token"',
+    "WWW-Authenticate": `Bearer realm="imt-admin", error="invalid_token", resource_metadata="${requestOrigin(req)}/.well-known/oauth-protected-resource"`,
   });
 
 const sameHash = (a, b) =>
@@ -53,9 +56,9 @@ export default async function handler(req, res) {
     console.error("MCP auth lookup failed:", err);
     return rpcError(res, 503, `Server MCP belum siap: ${err.message}`);
   }
-  if (!auth) return unauthorized(res, "Token tidak valid. Buat token baru di panel admin, menu Akses AI.");
-  if (auth.expired) return unauthorized(res, "Token sudah kedaluwarsa. Buat token baru di menu Akses AI.");
-  if (auth.noAccess) return unauthorized(res, "Pemilik token ini sudah tidak punya akses ke panel admin.");
+  if (!auth) return unauthorized(req, res, "Belum login atau token tidak valid. Hubungkan ulang aplikasinya, atau buat token baru di panel admin, menu Akses AI.");
+  if (auth.expired) return unauthorized(req, res, "Token sudah kedaluwarsa. Buat token baru di menu Akses AI.");
+  if (auth.noAccess) return unauthorized(req, res, "Pemilik token ini sudah tidak punya akses ke panel admin.");
 
   let body;
   try {

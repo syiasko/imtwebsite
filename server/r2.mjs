@@ -30,15 +30,13 @@ const r2 = () => {
 
 const objectUrl = (key) => `${r2().base}/${key.split("/").map(encodeURIComponent).join("/")}`;
 
-export const newPhotoKey = (vehicleId) => {
-  const folder = String(vehicleId || "new").toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 60) || "new";
-  return `vehicles/${folder}/${randomUUID()}.jpg`;
-};
-export const newPdfKey = () => `catalog/${randomUUID()}.pdf`;
+export const photoFolder = (vehicleId) =>
+  `vehicles/${String(vehicleId || "new").toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 60) || "new"}/`;
+export const newPhotoKey = (vehicleId) => `${photoFolder(vehicleId)}${randomUUID()}.jpg`;
 export { smallKey };
 
 export const isManagedKey = (key) =>
-  typeof key === "string" && /^(vehicles|catalog)\/[a-z0-9/-]+\.(jpg|pdf)$/.test(key);
+  typeof key === "string" && /^vehicles\/[a-z0-9/-]+\.jpg$/.test(key);
 
 export const presignPut = async (key, contentType, expiresSec = 600) => {
   const url = new URL(objectUrl(key));
@@ -67,11 +65,11 @@ export const deleteObject = async (key) => {
   if (!res.ok && res.status !== 404) throw new Error(`R2 DELETE ${key} gagal: ${res.status}`);
 };
 
-// Deletes photos (both sizes) and PDFs we manage; other strings are ignored.
+// Deletes photos we manage (both sizes); other strings are ignored.
 export const deleteMediaKeys = async (keys) => {
   const all = keys
     .filter(isManagedKey)
-    .flatMap((k) => (k.startsWith("vehicles/") ? [k, smallKey(k)] : [k]));
+    .flatMap((k) => [k, smallKey(k)]);
   await Promise.all(all.map(deleteObject));
   return all.length;
 };

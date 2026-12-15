@@ -3,7 +3,7 @@ import { useData } from "../context/DataContext";
 import { useT } from "../context/LanguageContext";
 import Slideshow from "../components/Slideshow";
 import SpecTable from "../components/SpecTable";
-import CatalogDownloadButton from "../components/CatalogDownloadButton";
+import CatalogLink from "../components/CatalogLink";
 import { trackEvent } from "../firebase/config";
 import { findVehicleByParam, vehiclePath } from "../utils/slug";
 import { useLoadState } from "../components/LoadState";
@@ -124,9 +124,9 @@ export default function VehicleDetail() {
             >
               {t("detail.whatsapp")}
             </a>
-            <CatalogDownloadButton className="inline-flex items-center px-5 py-3 rounded-lg border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50">
+            <CatalogLink className="inline-flex items-center px-5 py-3 rounded-lg border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50">
               {t("detail.downloadCatalog")}
-            </CatalogDownloadButton>
+            </CatalogLink>
           </div>
         </div>
       </div>

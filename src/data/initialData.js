@@ -281,9 +281,11 @@ export const initialCompanySettings = {
   mapsShareUrl: "https://maps.app.goo.gl/ten5WKJodV3D2RHk6",
   mapsPlaceQuery: DEFAULT_MAPS_PLACE_QUERY,
   mapsEmbedUrl: buildMapsEmbedUrl(DEFAULT_MAPS_PLACE_QUERY),
-  // Catalog PDF (data URL or external URL). Empty string => fall back to print catalog.
-  catalogPdfUrl: "",
-  catalogPdfName: "",
+  // "Tentang Kami / About Us" page of the generated PDF catalog (/katalog).
+  aboutId:
+    "PT. Indraprasta Mulia Teknik (IMT) adalah perusahaan industri karoseri kendaraan khusus yang memproduksi kendaraan berskala domestik hingga internasional dengan kebutuhan dan tujuan yang beraneka ragam. Kami mengutamakan dampak yang bermanfaat dalam setiap inovasi.",
+  aboutEn:
+    "PT. Indraprasta Mulia Teknik (IMT) is a special vehicle manufacturer that produces both domestic and international scale vehicles for various needs and purposes. We always aim for purposeful impact in every innovation.",
 };
 
 // Backwards-compat export for any older import sites.

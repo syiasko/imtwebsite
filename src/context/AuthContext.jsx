@@ -40,7 +40,8 @@ export const authErrorMessage = (err) => {
 // signed in, so visitors never download it.
 export function AuthProvider({ children }) {
   const { pathname } = useLocation();
-  const needsAuth = pathname.startsWith(ADMIN_BASE_PATH) || hasStoredSession();
+  const needsAuth =
+    pathname.startsWith(ADMIN_BASE_PATH) || pathname.startsWith("/oauth/") || hasStoredSession();
   const [user, setUser] = useState(undefined);
   const [profile, setProfile] = useState(undefined);
 

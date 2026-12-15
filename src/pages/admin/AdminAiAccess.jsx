@@ -157,9 +157,11 @@ bearer_token_env_var = "IMT_MCP_TOKEN"`;
       <div>
         <h2 className="text-xl font-bold text-slate-900">Akses AI</h2>
         <p className="mt-1 text-sm text-slate-600 max-w-3xl">
-          Token untuk AI agent (Claude Code, Codex, Cursor, dan lainnya) agar bisa
-          mengelola kategori, unit, pesan, dan pengaturan website lewat MCP. Token
-          bertindak sebagai akun Anda, dengan izin sesuai role Anda saat dipakai.
+          Kelola kategori, unit, foto, pesan, dan pengaturan website cukup lewat
+          chat AI (ChatGPT, Claude, Gemini, dan lainnya) dengan MCP. Aplikasi chat
+          terhubung lewat login akun panel, tanpa token. AI agent di komputer
+          (Claude Code, Codex, Cursor) memakai token dari form di bawah. Semua
+          akses bertindak sebagai akun Anda, dengan izin sesuai role Anda.
         </p>
       </div>
 
@@ -321,7 +323,52 @@ bearer_token_env_var = "IMT_MCP_TOKEN"`;
       </div>
 
       <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-5">
-        <h3 className="font-semibold text-slate-900">Cara menghubungkan</h3>
+        <div>
+          <h3 className="font-semibold text-slate-900">Aplikasi chat: ChatGPT, Claude, Gemini</h3>
+          <p className="mt-1 text-sm text-slate-600 max-w-3xl">
+            Tambahkan website ini sebagai custom connector (server MCP) dengan URL di
+            bawah, lalu login dengan akun panel di halaman yang terbuka dan klik{" "}
+            <strong>Izinkan</strong>. Koneksi muncul di tabel di atas dengan nama
+            aplikasinya dan bisa dicabut kapan saja. Nama menu bisa sedikit berbeda
+            tergantung versi dan paket aplikasinya.
+          </p>
+        </div>
+        <Snippet label="URL server MCP" text={endpoint} onCopy={copy} />
+        <ol className="grid md:grid-cols-3 gap-4 text-sm text-slate-700">
+          <li className="rounded-lg border border-slate-200 p-4">
+            <p className="font-semibold text-slate-900">ChatGPT</p>
+            <p className="mt-1">
+              Settings, Apps &amp; Connectors, Advanced settings: aktifkan Developer
+              mode. Lalu Create connector, isi nama "IMT Admin" dan URL di atas,
+              pilih Authentication OAuth.
+            </p>
+          </li>
+          <li className="rounded-lg border border-slate-200 p-4">
+            <p className="font-semibold text-slate-900">Claude (web, desktop, HP)</p>
+            <p className="mt-1">
+              Settings, Connectors, Add custom connector. Isi nama "IMT Admin" dan URL
+              di atas, lalu Connect. Aktifkan connector-nya di chat lewat menu alat.
+            </p>
+          </li>
+          <li className="rounded-lg border border-slate-200 p-4">
+            <p className="font-semibold text-slate-900">Gemini CLI</p>
+            <p className="mt-1">
+              Jalankan{" "}
+              <code className="font-mono text-xs break-all">gemini mcp add -t http imt-admin {endpoint}</code>
+              , lalu di Gemini ketik <code className="font-mono text-xs">/mcp auth imt-admin</code>.
+            </p>
+          </li>
+        </ol>
+        <p className="text-sm text-slate-600">
+          Contoh perintah di chat: "Tambah unit Ambulance 4x4 di kategori Public
+          Service Vehicles", "Ganti nomor WhatsApp jadi 0812...", "Ada pesan kontak
+          baru?". Untuk foto, AI memberi link upload; buka link itu dan pilih fotonya
+          dari HP atau laptop.
+        </p>
+      </section>
+
+      <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-5">
+        <h3 className="font-semibold text-slate-900">AI agent di komputer (pakai token)</h3>
         <Snippet label="Endpoint MCP (Streamable HTTP)" text={endpoint} onCopy={copy} />
         <Snippet
           label="Claude Code (ganti <TOKEN> dengan token Anda)"

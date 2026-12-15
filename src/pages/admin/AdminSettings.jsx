@@ -1,9 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { useData } from "../../context/DataContext";
 import { AccessDenied, useIsAdmin } from "../Admin";
-import { uploadCatalogPdf } from "../../lib/api";
-import { MAX_PDF_BYTES } from "../../lib/media";
-import { MEDIA_BASE_URL } from "../../lib/supabase";
 import {
   DEFAULT_MAPS_PLACE_QUERY,
   buildMapsEmbedUrl,
@@ -15,7 +12,7 @@ export default function AdminSettings() {
     return (
       <AccessDenied>
         Hanya pengguna dengan role <strong>Admin</strong> yang dapat mengubah
-        Company Setting (identitas, kontak, YouTube, Maps, katalog PDF). Hubungi administrator untuk perubahan.
+        Company Setting (identitas, kontak, YouTube, Maps). Hubungi administrator untuk perubahan.
       </AccessDenied>
     );
   }
@@ -27,7 +24,6 @@ function AdminSettingsInner() {
   const [draft, setDraft] = useState(company);
   const [savingMsg, setSavingMsg] = useState("");
   const [savingErr, setSavingErr] = useState("");
-  const [uploadingPdf, setUploadingPdf] = useState(false);
   const addressId = useId();
   const embedId = useId();
 
@@ -73,34 +69,6 @@ function AdminSettingsInner() {
     }));
   };
 
-  const onUploadCatalog = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    if (file.type !== "application/pdf") {
-      setSavingErr("File harus berformat PDF.");
-      return;
-    }
-    if (file.size > MAX_PDF_BYTES) {
-      setSavingErr("PDF maksimal 20 MB. Kompres dulu atau pakai URL eksternal.");
-      return;
-    }
-    setSavingErr("");
-    setUploadingPdf(true);
-    try {
-      const url = await uploadCatalogPdf(file);
-      setDraft((d) => ({ ...d, catalogPdfUrl: url, catalogPdfName: file.name }));
-      setSavingMsg("PDF terunggah. Klik Simpan agar dipakai di website.");
-    } catch (err) {
-      setSavingErr("Gagal mengunggah PDF: " + (err?.message || ""));
-    } finally {
-      setUploadingPdf(false);
-    }
-  };
-
-  const removeCatalog = () =>
-    setDraft((d) => ({ ...d, catalogPdfUrl: "", catalogPdfName: "" }));
-
   return (
     <div className="space-y-8">
       <form
@@ -110,7 +78,7 @@ function AdminSettingsInner() {
         <div>
           <h2 className="text-lg font-bold text-slate-900">Identitas Perusahaan</h2>
           <p className="text-sm text-slate-600">
-            Ditampilkan di seluruh website (footer, kontak, katalog).
+            Ditampilkan di seluruh website (footer, kontak, katalog PDF).
           </p>
         </div>
 
@@ -167,6 +135,32 @@ function AdminSettingsInner() {
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
             />
           </div>
+        </div>
+
+        <hr className="border-slate-200" />
+
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">Tentang Kami (Katalog PDF)</h2>
+          <p className="text-sm text-slate-600">
+            Tampil di halaman "Tentang Kami / About Us" pada{" "}
+            <a href="/katalog" target="_blank" rel="noreferrer" className="text-primary-700 hover:underline">
+              katalog
+            </a>
+            . Kosongkan satu bahasa untuk menyembunyikannya; kosongkan keduanya
+            untuk menghapus halaman itu dari katalog.
+          </p>
+        </div>
+        <div className="grid md:grid-cols-2 gap-4">
+          <TextArea
+            label="Bahasa Indonesia"
+            value={draft.aboutId}
+            onChange={(v) => update("aboutId", v)}
+          />
+          <TextArea
+            label="English"
+            value={draft.aboutEn}
+            onChange={(v) => update("aboutEn", v)}
+          />
         </div>
 
         <hr className="border-slate-200" />
@@ -251,85 +245,6 @@ function AdminSettingsInner() {
           </div>
         </div>
 
-        <hr className="border-slate-200" />
-
-        <div>
-          <h2 className="text-lg font-bold text-slate-900">Katalog PDF</h2>
-          <p className="text-sm text-slate-600">
-            Upload PDF (maks 20 MB) atau paste URL eksternal. Tombol "Download
-            Katalog" di halaman publik akan memakai file ini.
-          </p>
-        </div>
-        <div className="space-y-3">
-          {draft.catalogPdfUrl ? (
-            <div className="flex items-center justify-between bg-slate-50 rounded-lg px-4 py-3 border border-slate-200">
-              <div className="text-sm">
-                <p className="font-medium text-slate-900">
-                  {draft.catalogPdfName || "Katalog tersimpan"}
-                </p>
-                <a
-                  href={draft.catalogPdfUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-primary-600 hover:underline text-xs"
-                >
-                  Buka pratinjau
-                </a>
-              </div>
-              <button
-                type="button"
-                onClick={removeCatalog}
-                className="text-sm text-slate-600 hover:text-red-700"
-              >
-                Hapus
-              </button>
-            </div>
-          ) : (
-            <p className="text-sm text-slate-600">
-              Belum ada PDF. Pengunjung akan diarahkan ke halaman katalog cetak
-              sebagai gantinya.
-            </p>
-          )}
-          <div className="flex flex-wrap gap-3 items-center">
-            {/* sr-only (not display:none) keeps the file input reachable by Tab */}
-            <label className="cursor-pointer text-sm font-medium px-4 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 focus-within:ring-2 focus-within:ring-primary-600">
-              {uploadingPdf ? "Mengunggah..." : "Upload PDF"}
-              <input
-                disabled={uploadingPdf}
-                type="file"
-                accept="application/pdf"
-                onChange={onUploadCatalog}
-                className="sr-only"
-              />
-            </label>
-            <span className="text-slate-600 text-sm">atau</span>
-            <input
-              type="url"
-              aria-label="URL PDF eksternal"
-              placeholder="URL PDF eksternal"
-              value={
-                draft.catalogPdfUrl?.startsWith("data:") ||
-                (MEDIA_BASE_URL && draft.catalogPdfUrl?.startsWith(MEDIA_BASE_URL))
-                  ? ""
-                  : draft.catalogPdfUrl
-              }
-              onChange={(e) =>
-                setDraft((d) => ({
-                  ...d,
-                  catalogPdfUrl: e.target.value,
-                  catalogPdfName: e.target.value
-                    ? new URL(
-                        e.target.value,
-                        "http://x"
-                      ).pathname.split("/").pop() || "katalog.pdf"
-                    : "",
-                }))
-              }
-              className="flex-1 min-w-[220px] rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
-          </div>
-        </div>
-
         <div className="flex items-center gap-3 pt-2">
           <button
             type="submit"
@@ -374,6 +289,24 @@ function Field({
         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
       />
       {hint && <p className="mt-1 text-xs text-slate-600">{hint}</p>}
+    </div>
+  );
+}
+
+function TextArea({ label, value, onChange, rows = 5 }) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-medium text-slate-700 mb-1">
+        {label}
+      </label>
+      <textarea
+        id={id}
+        rows={rows}
+        value={value || ""}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
+      />
     </div>
   );
 }

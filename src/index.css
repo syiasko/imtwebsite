@@ -53,16 +53,7 @@
 }
 
 @media print {
-  header,
-  footer,
-  nav,
-  .print\:hidden {
-    display: none !important;
-  }
   body {
     background: white !important;
-  }
-  #printable-catalog {
-    color: #000;
   }
 }

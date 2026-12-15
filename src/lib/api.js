@@ -112,11 +112,14 @@ export const fetchCompany = async () =>
     ?.data || null;
 
 export const saveCompany = async (patch) => {
-  const current = (await fetchCompany()) || {};
+  // The catalog PDF is generated from the products now (/katalog); the
+  // uploaded-PDF fields are dropped the next time settings are saved.
+  const { catalogPdfUrl, catalogPdfName, ...current } = (await fetchCompany()) || {};
+  const { catalogPdfUrl: _u, catalogPdfName: _n, ...next } = patch;
   must(
     await supabase
       .from("settings")
-      .upsert({ id: "company", data: { ...current, ...patch } })
+      .upsert({ id: "company", data: { ...current, ...next } })
   );
 };
 
@@ -232,7 +235,7 @@ export const subscribeChanges = (tables, cb) => {
 };
 
 // --- Media (R2) -----------------------------------------------------------
-const putFile = async (url, blob, contentType) => {
+export const putFile = async (url, blob, contentType) => {
   const res = await fetch(url, {
     method: "PUT",
     // Must match the headers the URL was signed with (server/r2.mjs).
@@ -249,15 +252,6 @@ export const uploadPhoto = async (vehicleId, full, small) => {
     vehicleId,
   });
   await Promise.all([putFile(url, full, "image/jpeg"), putFile(urlSm, small, "image/jpeg")]);
-  return mediaUrl(MEDIA_BASE_URL, key);
-};
-
-export const uploadCatalogPdf = async (file) => {
-  const { key, url } = await apiFetch("/api/media", {
-    action: "presign-pdf",
-    size: file.size,
-  });
-  await putFile(url, file, "application/pdf");
   return mediaUrl(MEDIA_BASE_URL, key);
 };
 

@@ -1,12 +1,14 @@
 import { useEffect } from "react";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import Home from "./pages/Home";
 import Products from "./pages/Products";
 import VehicleDetail from "./pages/VehicleDetail";
-import CatalogPrint from "./pages/CatalogPrint";
+import Catalog from "./pages/Catalog";
 import Contact from "./pages/Contact";
+import OAuthAuthorize from "./pages/OAuthAuthorize";
+import PhotoUpload from "./pages/PhotoUpload";
 import Admin, { ADMIN_BASE_PATH } from "./pages/Admin";
 import AdminCategories from "./pages/admin/AdminCategories";
 import AdminVehicles from "./pages/admin/AdminVehicles";
@@ -53,8 +55,11 @@ export default function App() {
           <Route path="/produk" element={<Products />} />
           <Route path="/produk/kategori/:slug" element={<Products />} />
           <Route path="/produk/:slug" element={<VehicleDetail />} />
-          <Route path="/katalog-cetak" element={<CatalogPrint />} />
+          <Route path="/katalog" element={<Catalog />} />
+          <Route path="/katalog-cetak" element={<Navigate to="/katalog" replace />} />
           <Route path="/kontak" element={<Contact />} />
+          <Route path="/oauth/authorize" element={<OAuthAuthorize />} />
+          <Route path="/unggah-foto" element={<PhotoUpload />} />
           <Route path={ADMIN_BASE_PATH} element={<Admin />}>
             <Route path="kategori" element={<AdminCategories />} />
             <Route path="kendaraan" element={<AdminVehicles />} />

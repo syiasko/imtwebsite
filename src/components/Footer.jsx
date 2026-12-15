@@ -7,7 +7,7 @@ export default function Footer() {
   const { t } = useT();
 
   return (
-    <footer className="bg-slate-900 text-slate-300 mt-20">
+    <footer className="print:hidden bg-slate-900 text-slate-300 mt-20">
       <div className="container mx-auto px-4 py-12 grid gap-10 md:grid-cols-2 lg:grid-cols-3">
         <div className="lg:col-span-1 space-y-4">
           <div className="flex items-center gap-3">
@@ -84,8 +84,19 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-slate-800">
-        <div className="container mx-auto px-4 py-4 text-xs text-slate-400">
+        <div className="container mx-auto px-4 py-4 text-xs text-slate-400 flex flex-col md:flex-row justify-between gap-2">
           <p>{t("footer.copyright", { year: new Date().getFullYear(), company: company.name })}</p>
+          <p>
+            Powered by{" "}
+            <a
+              href="https://luru.space"
+              target="_blank"
+              rel="noopener"
+              className="text-slate-300 hover:text-white underline-offset-2 hover:underline"
+            >
+              Luru Studio
+            </a>
+          </p>
         </div>
       </div>
     </footer>

@@ -86,14 +86,14 @@ export const translations = {
     "map.hint": "Buka langsung di Google Maps",
     "map.open": "Buka peta",
 
-    "catalog.confirmTitle": "Download Katalog",
-    "catalog.confirmDesc":
-      "Anda akan mengunduh katalog produk dalam format PDF. Lanjutkan?",
-    "catalog.confirmYes": "Ya, Download",
-    "catalog.confirmNo": "Batal",
-    "catalog.noPdf":
-      "Belum ada katalog PDF. Akan dibuka halaman katalog cetak sebagai gantinya.",
-    "catalog.openPrint": "Buka Halaman Cetak",
+    "catalog.title": "Katalog Produk",
+    "catalog.desc":
+      "Katalog ini dibuat otomatis dari daftar produk di website, jadi selalu memuat unit terbaru.",
+    "catalog.download": "Download PDF",
+    "catalog.preparing": "Menyiapkan foto...",
+    "catalog.hint":
+      "Di jendela cetak, pilih \"Simpan sebagai PDF\" sebagai printer.",
+    "catalog.empty": "Belum ada produk untuk ditampilkan di katalog.",
 
     "contact.title": "Hubungi Tim {brand}",
     "contact.subtitle":
@@ -218,14 +218,14 @@ export const translations = {
     "map.hint": "Open directly in Google Maps",
     "map.open": "Open map",
 
-    "catalog.confirmTitle": "Download Catalog",
-    "catalog.confirmDesc":
-      "You're about to download the product catalog in PDF format. Continue?",
-    "catalog.confirmYes": "Yes, Download",
-    "catalog.confirmNo": "Cancel",
-    "catalog.noPdf":
-      "No PDF catalog is set yet. We'll open the printable catalog page instead.",
-    "catalog.openPrint": "Open Printable Page",
+    "catalog.title": "Product Catalog",
+    "catalog.desc":
+      "This catalog is built automatically from the products on our website, so it always shows the latest units.",
+    "catalog.download": "Download PDF",
+    "catalog.preparing": "Loading photos...",
+    "catalog.hint":
+      "In the print window, choose \"Save as PDF\" as the printer.",
+    "catalog.empty": "There are no products to show in the catalog yet.",
 
     "contact.title": "Get in touch with {brand}",
     "contact.subtitle":
