@@ -9,9 +9,10 @@ Single-page React app untuk showcase **PT. INDRAPRASTA MULIA TEKNIK** (IMT Karos
 - Showcase kendaraan per kategori dengan filter & search
 - Detail spesifikasi kendaraan + slideshow auto-play
 - Katalog produk (`/katalog`): dibuat otomatis dari daftar kategori dan unit
-  dalam format A4 landscape (mengikuti IMT Catalogue 2023). Pengunjung melihat
-  pratinjaunya lalu menyimpannya sebagai PDF lewat tombol Download PDF; tidak
-  ada file PDF yang perlu diupload
+  dalam format A4 landscape (mengikuti IMT Catalogue 2023), dalam bahasa yang
+  dipilih pengunjung (ID/EN). Halaman itu pratinjaunya; tombol Download PDF
+  membuat file PDF langsung di browser (`src/catalog/`, react-pdf) tanpa
+  dialog print. Tidak ada file PDF yang perlu diupload
 - Halaman kontak dengan Google Maps embed + WhatsApp CTA
 
 ### Admin Panel (`/dapurnyaimt`)

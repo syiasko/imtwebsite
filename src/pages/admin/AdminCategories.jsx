@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useState } from "react";
+import Field from "../../components/Field";
 import { useData } from "../../context/DataContext";
 import { useToast } from "../../context/ToastContext";
 import { ConfirmDialog } from "../../components/Modal";
@@ -12,7 +13,6 @@ export default function AdminCategories() {
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const editing = !!draft.id;
-  const descId = useId();
 
   const unitCount = (c) => vehicles.filter((v) => v.categoryId === c.id).length;
 
@@ -104,7 +104,7 @@ export default function AdminCategories() {
               {categories.length === 0 && (
                 <tr>
                   <td colSpan={4} className="px-5 py-10 text-center text-slate-600">
-                    Belum ada kategori. Tambahkan lewat form Tambah Kategori.
+                    Belum ada kategori.
                   </td>
                 </tr>
               )}
@@ -131,22 +131,14 @@ export default function AdminCategories() {
           label="Slug (URL)"
           value={draft.slug}
           onChange={(v) => setDraft({ ...draft, slug: v })}
-          hint="Otomatis digenerate dari nama jika kosong"
+          hint="Dibuat otomatis dari nama jika kosong."
         />
-        <div>
-          <label htmlFor={descId} className="block text-sm font-medium text-slate-700 mb-1">
-            Deskripsi
-          </label>
-          <textarea
-            id={descId}
-            rows="3"
-            value={draft.description}
-            onChange={(e) =>
-              setDraft({ ...draft, description: e.target.value })
-            }
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-brand-600"
-          />
-        </div>
+        <Field
+          label="Deskripsi"
+          rows="3"
+          value={draft.description}
+          onChange={(v) => setDraft({ ...draft, description: v })}
+        />
 
         <div className="flex gap-2">
           <button
@@ -188,23 +180,3 @@ export default function AdminCategories() {
   );
 }
 
-function Field({ label, value, onChange, required, hint }) {
-  const id = useId();
-  return (
-    <div>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-700 mb-1">
-        {label}
-        {required && <span className="text-brand-600"> *</span>}
-      </label>
-      <input
-        id={id}
-        type="text"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        required={required}
-        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-brand-600"
-      />
-      {hint && <p className="mt-1 text-xs text-slate-600">{hint}</p>}
-    </div>
-  );
-}

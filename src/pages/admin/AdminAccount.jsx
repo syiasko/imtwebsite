@@ -1,9 +1,10 @@
-import { useId, useState } from "react";
+import { useState } from "react";
+import Field from "../../components/Field";
 import { authErrorMessage, useAuth } from "../../context/AuthContext";
 
 // Every user (admin or editor) changes their own password here.
 export default function AdminAccount() {
-  const { username, changePassword } = useAuth();
+  const { changePassword } = useAuth();
   const [currentPwd, setCurrentPwd] = useState("");
   const [newPwd, setNewPwd] = useState("");
   const [confirmPwd, setConfirmPwd] = useState("");
@@ -44,27 +45,29 @@ export default function AdminAccount() {
       onSubmit={onSubmit}
       className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 max-w-xl"
     >
-      <div>
-        <h2 className="text-lg font-bold text-slate-900">Ganti password</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Untuk akun <span className="font-mono font-semibold">{username}</span>.
-        </p>
-      </div>
+      <h2 className="text-lg font-bold text-slate-900">Ganti password</h2>
       <Field
         label="Password lama"
+        type="password"
+        required
         autoComplete="current-password"
         value={currentPwd}
         onChange={setCurrentPwd}
       />
       <Field
         label="Password baru"
+        type="password"
+        required
         autoComplete="new-password"
         value={newPwd}
         onChange={setNewPwd}
-        hint="Minimal 6 karakter."
+        minLength={6}
+        placeholder="Minimal 6 karakter"
       />
       <Field
         label="Konfirmasi password baru"
+        type="password"
+        required
         autoComplete="new-password"
         value={confirmPwd}
         onChange={setConfirmPwd}
@@ -84,24 +87,3 @@ export default function AdminAccount() {
   );
 }
 
-function Field({ label, value, onChange, autoComplete, hint }) {
-  const id = useId();
-  return (
-    <div>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-700 mb-1">
-        {label}
-        <span className="text-primary-600"> *</span>
-      </label>
-      <input
-        id={id}
-        type="password"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        autoComplete={autoComplete}
-        required
-        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
-      />
-      {hint && <p className="mt-1 text-xs text-slate-600">{hint}</p>}
-    </div>
-  );
-}

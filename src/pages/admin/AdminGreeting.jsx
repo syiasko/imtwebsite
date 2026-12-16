@@ -1,4 +1,6 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
+import Field, { SectionTitle } from "../../components/Field";
+import InfoTip from "../../components/InfoTip";
 import { useData } from "../../context/DataContext";
 import { AccessDenied, useIsAdmin } from "../Admin";
 
@@ -10,8 +12,7 @@ export default function AdminGreeting() {
   if (!isAdmin) {
     return (
       <AccessDenied>
-        Hanya pengguna dengan role <strong>Admin</strong> yang dapat mengelola
-        greeting digital signage. Hubungi administrator untuk akses.
+        Hanya role <strong>Admin</strong> yang dapat mengelola greeting signage.
       </AccessDenied>
     );
   }
@@ -30,7 +31,6 @@ function AdminGreetingInner() {
   });
   const [savingMsg, setSavingMsg] = useState("");
   const [savingErr, setSavingErr] = useState("");
-  const textId = useId();
 
   // Sync draft with the stored greeting on load / change
   useEffect(() => {
@@ -163,14 +163,9 @@ function AdminGreetingInner() {
         `}} />
 
         <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-sm font-semibold text-white">
-              Pratinjau tampilan signage
-            </h2>
-            <p className="text-xs text-slate-300 mt-0.5">
-              Mengikuti isi form di bawah. Perubahan baru tampil di TV setelah
-              disimpan.
-            </p>
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-sm font-semibold text-white">Pratinjau signage</h2>
+            <InfoTip>Mengikuti isi form. Tampil di TV setelah disimpan.</InfoTip>
           </div>
           <span className={`text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${
             draft.isActive
@@ -238,49 +233,30 @@ function AdminGreetingInner() {
 
       {/* Main Configuration Form */}
       <form onSubmit={onSave} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900">Kelola Live Greeting</h2>
-          <p className="text-sm text-slate-600">
-            Isi data tamu untuk menyambut tamu tertentu, atau cukup isi teks
-            greeting umum.
-          </p>
-        </div>
-
-        {/* Live Banner Activation */}
-        <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 flex items-center justify-between">
-          <div className="space-y-0.5">
-            <label className="text-sm font-bold text-slate-800 block cursor-pointer" htmlFor="isActive">
-              Aktifkan Greeting Bar
-            </label>
-            <p className="text-xs text-slate-600">
-              Menampilkan teks berjalan di bagian atas aplikasi Signage & Screensaver.
-            </p>
-          </div>
-          <label className="relative inline-flex items-center cursor-pointer">
+        <div className="flex items-center justify-between gap-4">
+          <SectionTitle hint="Teks berjalan di atas aplikasi Signage dan Screensaver.">
+            Live Greeting
+          </SectionTitle>
+          <label className="flex items-center gap-3 cursor-pointer text-sm font-medium text-slate-700">
+            Tampilkan
             <input
               type="checkbox"
-              id="isActive"
               checked={draft.isActive}
               onChange={(e) => update("isActive", e.target.checked)}
               className="sr-only peer"
             />
-            <div className="w-11 h-6 bg-slate-300 rounded-full peer peer-focus-visible:ring-2 peer-focus-visible:ring-primary-600 peer-focus-visible:ring-offset-2 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+            <span className="relative w-11 h-6 bg-slate-300 rounded-full peer-focus-visible:ring-2 peer-focus-visible:ring-primary-600 peer-focus-visible:ring-offset-2 peer-checked:bg-primary-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full" />
           </label>
         </div>
 
-        {/* Section: Structured Guests */}
-        <div className="border border-slate-200 rounded-xl p-5 space-y-4">
-          <div className="pb-2 border-b border-slate-100">
-            <h3 className="text-sm font-bold text-slate-800">Data tamu</h3>
-            <p className="text-xs text-slate-600">
-              Untuk menyambut pejabat, kementerian, atau delegasi instansi.
-              Kosongkan semua jika tidak ada tamu khusus.
-            </p>
-          </div>
-
+        <fieldset className="space-y-3">
+          <legend className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
+            Tamu khusus
+            <InfoTip>Untuk menyambut pejabat atau delegasi instansi. Kosongkan semua jika tidak ada.</InfoTip>
+          </legend>
           <div className="grid md:grid-cols-4 gap-4">
             <div>
-              <p id="gender-label" className="block text-xs font-bold text-slate-700 mb-1">
+              <p id="gender-label" className="text-sm font-medium text-slate-700 mb-1">
                 Panggilan
               </p>
               <div
@@ -307,52 +283,36 @@ function AdminGreetingInner() {
                   );
                 })}
               </div>
-              <p className="mt-1 text-xs text-slate-600">
-                Ditulis sebelum nama tamu
-              </p>
             </div>
             <Field
-              label="Nama Lengkap Tamu"
+              label="Nama"
               value={draft.guestName}
               onChange={(v) => update("guestName", v)}
-              placeholder="Contoh: Budi Santoso"
-              hint="Contoh tampilan: Bapak Budi Santoso"
+              placeholder="Budi Santoso"
             />
             <Field
-              label="Jabatan / Posisi Tamu"
+              label="Jabatan"
               value={draft.guestTitle}
               onChange={(v) => update("guestTitle", v)}
-              placeholder="Contoh: Menteri"
-              hint="Ditulis dalam kurung setelah nama"
+              placeholder="Menteri"
             />
             <Field
-              label="Nama Perusahaan / Instansi"
+              label="Instansi"
               value={draft.guestCompany}
               onChange={(v) => update("guestCompany", v)}
-              placeholder="Contoh: Kementerian ESDM"
-              hint='Ditulis setelah kata "dari"'
+              placeholder="Kementerian ESDM"
             />
           </div>
-        </div>
+        </fieldset>
 
-        {/* Section: Free Text / Fallback */}
-        <div className="space-y-2">
-          <label htmlFor={textId} className="block text-sm font-bold text-slate-800">
-            Teks greeting umum
-          </label>
-          <textarea
-            id={textId}
-            rows="3"
-            value={draft.text}
-            onChange={(e) => update("text", e.target.value)}
-            placeholder={DEFAULT_TEXT}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
-          />
-          <p className="text-xs text-slate-600">
-            Selalu tampil di teks berjalan. Jika data tamu diisi, teks ini
-            muncul setelah nama tamu. Jika dikosongkan, dipakai teks bawaan.
-          </p>
-        </div>
+        <Field
+          label="Teks greeting"
+          rows="3"
+          value={draft.text}
+          onChange={(v) => update("text", v)}
+          placeholder={DEFAULT_TEXT}
+          hint="Selalu tampil, setelah nama tamu bila diisi. Kosong = teks bawaan."
+        />
 
         {/* Submit Actions */}
         <div className="flex items-center gap-3 pt-2 border-t border-slate-100">
@@ -386,33 +346,3 @@ function AdminGreetingInner() {
   );
 }
 
-function Field({
-  label,
-  value,
-  onChange,
-  type = "text",
-  placeholder,
-  required,
-  hint,
-  className = "",
-}) {
-  const id = useId();
-  return (
-    <div className={className}>
-      <label htmlFor={id} className="block text-xs font-bold text-slate-700 mb-1">
-        {label}
-        {required && <span className="text-primary-600"> *</span>}
-      </label>
-      <input
-        id={id}
-        type={type}
-        value={value || ""}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        required={required}
-        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600 placeholder-slate-500"
-      />
-      {hint && <p className="mt-1 text-xs text-slate-600">{hint}</p>}
-    </div>
-  );
-}

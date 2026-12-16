@@ -1,95 +1,59 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "../context/DataContext";
+import InfoTip from "../components/InfoTip";
 import { useT } from "../context/LanguageContext";
+import { useToast } from "../context/ToastContext";
 import { useLoadState } from "../components/LoadState";
 import { trackEvent } from "../firebase/config";
+import {
+  FALLBACK_COMPANY,
+  ICONS,
+  SITE_URL,
+  aboutText,
+  buildPages,
+  catalogText,
+  contactLines,
+  productUrl,
+  rowsFor,
+  specsOf,
+} from "../catalog/model";
 import "./catalog.css";
 
-// The product catalog, laid out as landscape A4 sheets from the live product
-// list (modelled on the 2023 printed "IMT Catalogue"). The page is the
-// preview; "Download PDF" opens the browser's print dialog, where the visitor
-// saves it as PDF. Nothing is uploaded: a product added in the panel shows up
-// here on the next visit.
+// The product catalog as landscape A4 sheets, built from the live product list
+// (modelled on the 2023 printed "IMT Catalogue") in the language picked on the
+// site. This page is the preview; "Download PDF" builds the same sheets as a
+// PDF file in the browser (src/catalog/CatalogDocument.jsx) and saves it.
 
-// Printed links and the QR code always point at production, even when the
-// catalog is opened from a preview deployment.
-const SITE_URL = "https://www.imtindonesia.com";
-const SITE_LABEL = "www.imtindonesia.com";
 const SHEET_WIDTH_PX = (297 / 25.4) * 96;
-const PER_PAGE = 5;
-const MAX_SPEC_ROWS = 6;
 
-const isOthers = (c) => /other/i.test(c.id) || /^others?$/i.test(c.name.trim());
-
-// Alphabetical with "Others" last, which gives the printed catalog's order.
-const sortCategories = (categories) =>
-  [...categories].sort(
-    (a, b) => isOthers(a) - isOthers(b) || a.name.localeCompare(b.name)
-  );
-
-const chunk = (list, size) =>
-  Array.from({ length: Math.ceil(list.length / size) }, (_, i) =>
-    list.slice(i * size, i * size + size)
-  );
-
-// 5 -> 2 large + 3 small, 4 -> 2 + 2, 3 -> 3 small, 1-2 -> large.
-const rowsFor = (items) => {
-  if (items.length === 5) return [items.slice(0, 2), items.slice(2)];
-  if (items.length === 4) return [items.slice(0, 2), items.slice(2)];
-  return [items];
-};
-
-function buildPages(categories, vehicles) {
-  const pages = [];
-  const contents = [];
-  for (const category of sortCategories(categories)) {
-    const items = vehicles.filter((v) => v.categoryId === category.id);
-    if (!items.length) continue;
-    contents.push({ category, page: pages.length + 1 });
-    chunk(items, PER_PAGE).forEach((group, i) =>
-      pages.push({ category, items: group, first: i === 0, number: pages.length + 1 })
-    );
-  }
-  return { pages, contents };
-}
-
-const waitForImages = (root) =>
-  Promise.all(
-    [...root.querySelectorAll("img")].map((img) =>
-      img.complete
-        ? null
-        : new Promise((resolve) => {
-            img.addEventListener("load", resolve, { once: true });
-            img.addEventListener("error", resolve, { once: true });
-          })
-    )
-  );
+// react-pdf is large; start fetching it when the visitor reaches for the button.
+const loadPdfModule = () => import("../catalog/downloadPdf");
 
 export default function Catalog() {
   const { categories, vehicles, company } = useData();
-  const { t } = useT();
+  const { t, lang } = useT();
+  const toast = useToast();
   const loadState = useLoadState();
   const ready = !loadState;
   const year = new Date().getFullYear();
+  const text = catalogText(lang);
   const [preparing, setPreparing] = useState(false);
   const [scale, setScale] = useState(1);
   const [qrSvg, setQrSvg] = useState("");
   const frameRef = useRef(null);
-  const stackRef = useRef(null);
 
   const { pages, contents } = useMemo(
     () => buildPages(categories, vehicles),
     [categories, vehicles]
   );
 
-  // Chrome and Safari name the saved PDF after the document title.
   useEffect(() => {
     const previous = document.title;
-    document.title = `IMT Catalogue ${year}`;
+    document.title = `${text.title} ${year}`;
     return () => {
       document.title = previous;
     };
-  }, [year]);
+  }, [text.title, year]);
 
   useEffect(() => {
     import("qrcode")
@@ -112,33 +76,40 @@ export default function Catalog() {
   const onDownload = async () => {
     setPreparing(true);
     try {
-      await Promise.all([waitForImages(stackRef.current), document.fonts?.ready]);
+      const { downloadCatalogPdf } = await loadPdfModule();
+      await downloadCatalogPdf({ pages, contents, company, lang, year });
+      trackEvent("catalog_download", { lang });
+    } catch (err) {
+      console.error("Catalog PDF failed:", err);
+      toast.error(t("catalog.failed"));
     } finally {
       setPreparing(false);
     }
-    trackEvent("catalog_download");
-    window.print();
   };
 
   if (loadState) return <div className="container mx-auto px-4 py-12">{loadState}</div>;
 
   const vehiclesCount = pages.reduce((n, p) => n + p.items.length, 0);
+  const about = aboutText(company, lang);
 
   return (
     <div className="catalog-page">
       <div className="bg-white border-b border-slate-200 print:hidden">
-        <div className="container mx-auto px-4 py-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
+        <div className="container mx-auto px-4 py-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
             <h1 className="text-2xl md:text-3xl font-bold text-slate-900">
               {t("catalog.title")} {year}
             </h1>
-            <p className="mt-1 text-slate-600 max-w-2xl">{t("catalog.desc")}</p>
+            <InfoTip>{t("catalog.desc")}</InfoTip>
           </div>
-          <div className="flex flex-col items-start md:items-end gap-1.5">
+          <div className="flex flex-col items-end gap-1.5">
             <button
               type="button"
               onClick={onDownload}
+              onPointerEnter={loadPdfModule}
+              onFocus={loadPdfModule}
               disabled={preparing || !vehiclesCount}
+              aria-busy={preparing}
               className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-semibold"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
@@ -146,7 +117,9 @@ export default function Catalog() {
               </svg>
               {preparing ? t("catalog.preparing") : t("catalog.download")}
             </button>
-            <p className="text-xs text-slate-600">{t("catalog.hint")}</p>
+            <p className="text-xs text-slate-600" role="status">
+              {preparing && t("catalog.preparingHint")}
+            </p>
           </div>
         </div>
       </div>
@@ -155,14 +128,14 @@ export default function Catalog() {
         {!vehiclesCount ? (
           <p className="py-12 text-center text-slate-600">{t("catalog.empty")}</p>
         ) : (
-          <div ref={stackRef} className="cat-stack" style={{ zoom: scale }}>
+          <div className="cat-stack" style={{ zoom: scale }} lang={lang}>
             <CoverSheet />
-            {(company.aboutId?.trim() || company.aboutEn?.trim()) && <AboutSheet company={company} />}
-            <ContentsSheet contents={contents} company={company} year={year} />
+            {about && <AboutSheet title={text.about} body={about} />}
+            <ContentsSheet contents={contents} company={company} year={year} text={text} />
             {pages.map((page) => (
               <ProductSheet key={page.number} page={page} />
             ))}
-            <BackSheet company={company} qrSvg={qrSvg} />
+            <BackSheet company={company} qrSvg={qrSvg} text={text} />
           </div>
         )}
       </div>
@@ -172,6 +145,16 @@ export default function Catalog() {
 
 function Wordmark({ className = "" }) {
   return <span className={`cat-wordmark ${className}`}>IMT</span>;
+}
+
+function Icon({ name }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="cat-icon" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {ICONS[name].map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
 }
 
 function CoverSheet() {
@@ -184,25 +167,23 @@ function CoverSheet() {
   );
 }
 
-// Text comes from Company Setting; a blank field leaves its paragraph out.
-function AboutSheet({ company }) {
+// Text comes from Company Setting, in the language picked on the site.
+function AboutSheet({ title, body }) {
   return (
     <section className="cat-sheet cat-dark cat-about">
       <div className="cat-about-body">
-        <h2>Tentang Kami</h2>
-        <p className="cat-about-en-title">About Us</p>
-        {company.aboutId?.trim() && <p className="cat-about-id">{company.aboutId.trim()}</p>}
-        {company.aboutEn?.trim() && <p className="cat-about-en">{company.aboutEn.trim()}</p>}
+        <h2>{title}</h2>
+        <p className="cat-about-text">{body}</p>
       </div>
     </section>
   );
 }
 
-function ContentsSheet({ contents, company, year }) {
+function ContentsSheet({ contents, company, year, text }) {
   return (
     <section className="cat-sheet cat-contents">
       <div className="cat-contents-body">
-        <h2>Contents</h2>
+        <h2>{text.contents}</h2>
         <ol>
           {contents.map(({ category, page }) => (
             <li key={category.id}>
@@ -218,8 +199,10 @@ function ContentsSheet({ contents, company, year }) {
       <footer className="cat-band cat-band-center">
         <Wordmark />
         <span className="cat-band-sep">|</span>
-        <strong>{company.name || "PT. Indraprasta Mulia Teknik"}</strong>
-        <span>&nbsp;Catalogue {year}</span>
+        <strong>{company.name || FALLBACK_COMPANY}</strong>
+        <span>
+          &nbsp;{text.catalogue} {year}
+        </span>
       </footer>
     </section>
   );
@@ -236,16 +219,13 @@ function ProductSheet({ page }) {
     >
       <header className="cat-pill">{category.name}</header>
       <div className={`cat-rows ${rows.length === 1 ? "cat-rows-single" : ""}`}>
-        {rows.map((row, i) => {
-          const large = row.length <= 2;
-          return (
-            <div key={i} className={`cat-row ${large ? "cat-row-large" : "cat-row-small"}`}>
-              {row.map((v) => (
-                <ProductCard key={v.id} vehicle={v} />
-              ))}
-            </div>
-          );
-        })}
+        {rows.map((row, i) => (
+          <div key={i} className={`cat-row ${row.length <= 2 ? "cat-row-large" : "cat-row-small"}`}>
+            {row.map((v) => (
+              <ProductCard key={v.id} vehicle={v} />
+            ))}
+          </div>
+        ))}
       </div>
       <footer className="cat-band">
         <Wordmark />
@@ -257,15 +237,13 @@ function ProductSheet({ page }) {
 }
 
 function ProductCard({ vehicle }) {
-  const specs = Object.entries(vehicle.specs || {})
-    .filter(([k, val]) => k.trim() && String(val ?? "").trim())
-    .slice(0, MAX_SPEC_ROWS);
+  const specs = specsOf(vehicle);
   return (
     <article className="cat-card">
       <div className="cat-photo">
         {vehicle.thumbs?.[0] && <img src={vehicle.thumbs[0]} alt={vehicle.name} />}
       </div>
-      <a className="cat-name" href={`${SITE_URL}/produk/${vehicle.slug}`}>
+      <a className="cat-name" href={productUrl(vehicle)}>
         {vehicle.name}
       </a>
       {specs.length > 0 && (
@@ -275,7 +253,7 @@ function ProductCard({ vehicle }) {
               <tr key={k}>
                 <th scope="row">{k}</th>
                 <td>
-                  <span>{String(val)}</span>
+                  <span>{val}</span>
                 </td>
               </tr>
             ))}
@@ -286,31 +264,25 @@ function ProductCard({ vehicle }) {
   );
 }
 
-function BackSheet({ company, qrSvg }) {
-  const phone = company.phone || company.whatsapp;
+function BackSheet({ company, qrSvg, text }) {
   return (
     <section className="cat-sheet cat-dark cat-back">
       {qrSvg && (
         <div className="cat-qr">
-          <p>Website QR Code</p>
+          <p>{text.qr}</p>
           <div className="cat-qr-code" dangerouslySetInnerHTML={{ __html: qrSvg }} />
         </div>
       )}
       <div className="cat-back-contact">
-        <p className="cat-back-name">{company.name || "PT. Indraprasta Mulia Teknik"}</p>
+        <p className="cat-back-name">{company.name || FALLBACK_COMPANY}</p>
         {company.address && <p>{company.address}</p>}
         <p className="cat-back-line">
-          {company.email && (
-            <span>
-              <b>e.</b> {company.email}
+          {contactLines(company).map((c) => (
+            <span key={c.icon} className={c.strong ? "cat-back-site" : undefined}>
+              <Icon name={c.icon} />
+              {c.text}
             </span>
-          )}
-          {phone && (
-            <span>
-              <b>t.</b> {phone}
-            </span>
-          )}
-          <span className="cat-back-site">{SITE_LABEL}</span>
+          ))}
         </p>
       </div>
     </section>

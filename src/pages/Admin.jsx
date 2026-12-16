@@ -57,10 +57,6 @@ export default function Admin() {
       <div className="container mx-auto px-4 py-16 max-w-md">
         <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
           <h1 className="text-2xl font-bold text-slate-900">Admin Panel</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Masuk untuk mengelola kategori, kendaraan, pengguna, dan pengaturan
-            website.
-          </p>
           <LoginForm />
           <Link
             to="/"
@@ -80,8 +76,7 @@ export default function Admin() {
         : "bg-white text-slate-700 border border-slate-200 hover:border-primary-300"
     }`;
 
-  const isOverview =
-    pathname === ADMIN_BASE_PATH || pathname === `${ADMIN_BASE_PATH}/`;
+  const isOverview = [ADMIN_BASE_PATH, `${ADMIN_BASE_PATH}/`].includes(pathname.toLowerCase());
 
   return (
     <div className="container mx-auto px-4 py-10">
@@ -90,21 +85,15 @@ export default function Admin() {
           <h1 className="text-3xl font-bold text-slate-900">
             Panel Pengelolaan
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Login sebagai{" "}
-            <span className="font-mono font-semibold text-slate-900">
-              {username}
-            </span>{" "}
+          <p className="mt-1 flex items-center gap-2 text-sm text-slate-600">
+            <span className="font-mono font-semibold text-slate-900">{username}</span>
             <span
-              className={`inline-block ml-1 text-xs font-semibold px-2 py-0.5 rounded ${
-                isAdmin
-                  ? "bg-primary-50 text-primary-700"
-                  : "bg-slate-100 text-slate-600"
+              className={`text-xs font-semibold px-2 py-0.5 rounded ${
+                isAdmin ? "bg-primary-50 text-primary-700" : "bg-slate-100 text-slate-600"
               }`}
             >
               {role}
             </span>
-            .
           </p>
         </div>
         <div className="flex gap-2">
@@ -125,8 +114,7 @@ export default function Admin() {
 
       {loadError && (
         <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
-          Data gagal dimuat: {loadError.message || "kesalahan tidak diketahui"}.
-          Muat ulang halaman; kalau masih gagal, cek status Supabase.
+          Data gagal dimuat: {loadError.message || "kesalahan tidak diketahui"}. Muat ulang halaman.
         </div>
       )}
 
@@ -206,10 +194,7 @@ function Overview() {
             </Link>
           </>
         ) : (
-          <p className="mt-2 text-sm text-slate-600">
-            Tidak ada pesan baru. Pesan dari form Kontak di website akan muncul
-            di tab Pesan Kontak.
-          </p>
+          <p className="mt-2 text-sm text-slate-600">Tidak ada pesan baru.</p>
         )}
       </section>
 

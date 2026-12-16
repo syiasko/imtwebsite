@@ -40,8 +40,11 @@ export const authErrorMessage = (err) => {
 // signed in, so visitors never download it.
 export function AuthProvider({ children }) {
   const { pathname } = useLocation();
+  // Lowercased like React Router's matching, so /dapurnyaIMT also loads auth;
+  // otherwise the panel renders but a successful login never registers.
+  const path = pathname.toLowerCase();
   const needsAuth =
-    pathname.startsWith(ADMIN_BASE_PATH) || pathname.startsWith("/oauth/") || hasStoredSession();
+    path.startsWith(ADMIN_BASE_PATH) || path.startsWith("/oauth/") || hasStoredSession();
   const [user, setUser] = useState(undefined);
   const [profile, setProfile] = useState(undefined);
 

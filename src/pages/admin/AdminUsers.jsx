@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from "react";
 import { useData } from "../../context/DataContext";
 import { useAuth } from "../../context/AuthContext";
+import Field, { Label, inputClass } from "../../components/Field";
 import { ConfirmDialog } from "../../components/Modal";
 import { AccessDenied, useIsAdmin } from "../Admin";
 
@@ -116,15 +117,7 @@ function AdminUsersInner() {
     <div className="grid lg:grid-cols-3 gap-8">
       <div className="lg:col-span-2 min-w-0 bg-white rounded-2xl border border-slate-200 overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-          <div>
-            <h2 className="font-semibold text-slate-900">Daftar Pengguna</h2>
-            <p className="text-xs text-slate-600 mt-0.5">
-              User yang dapat login & mengelola konten admin panel.
-            </p>
-          </div>
-          <span className="text-sm text-slate-600">
-            {users.length} pengguna
-          </span>
+          <h2 className="font-semibold text-slate-900">Daftar Pengguna</h2>
         </div>
 
         <div className="relative overflow-x-auto">
@@ -209,9 +202,10 @@ function AdminUsersInner() {
           value={draft.username}
           onChange={(v) => setDraft({ ...draft, username: v })}
           disabled={editing}
+          autoComplete="off"
           hint={
             editing
-              ? "Username tidak bisa diganti setelah akun dibuat."
+              ? "Username tidak bisa diganti."
               : "Huruf kecil, angka, titik, garis bawah, atau tanda hubung."
           }
         />
@@ -219,19 +213,20 @@ function AdminUsersInner() {
           label="Nama Lengkap"
           value={draft.name}
           onChange={(v) => setDraft({ ...draft, name: v })}
+          autoComplete="off"
         />
         <div>
-          <label htmlFor={roleId} className="block text-sm font-medium text-slate-700 mb-1">
+          <Label htmlFor={roleId} hint="Admin: semua menu. Editor: kategori, kendaraan, pesan, dan Akses AI.">
             Role
-          </label>
+          </Label>
           <select
             id={roleId}
             value={draft.role}
             onChange={(e) => setDraft({ ...draft, role: e.target.value })}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+            className={`${inputClass} bg-white`}
           >
-            <option value="admin">Admin (full access)</option>
-            <option value="editor">Editor (manage content)</option>
+            <option value="admin">Admin</option>
+            <option value="editor">Editor</option>
           </select>
         </div>
         <Field
@@ -240,11 +235,10 @@ function AdminUsersInner() {
           required={!editing}
           value={draft.password}
           onChange={(v) => setDraft({ ...draft, password: v })}
-          hint={
-            editing
-              ? "Isi hanya untuk mengatur ulang password user ini, misalnya kalau lupa. Beri tahu password barunya ke user tersebut."
-              : "Minimal 6 karakter."
-          }
+          autoComplete="new-password"
+          minLength={6}
+          placeholder="Minimal 6 karakter"
+          hint={editing ? "Isi hanya untuk reset password user ini, lalu beri tahu password barunya." : undefined}
         />
 
         {error && (
@@ -295,25 +289,3 @@ function AdminUsersInner() {
   );
 }
 
-function Field({ label, value, onChange, type = "text", required, hint, disabled }) {
-  const id = useId();
-  return (
-    <div>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-700 mb-1">
-        {label}
-        {required && <span className="text-primary-600"> *</span>}
-      </label>
-      <input
-        id={id}
-        type={type}
-        value={value || ""}
-        onChange={(e) => onChange(e.target.value)}
-        required={required}
-        disabled={disabled}
-        autoComplete={type === "password" ? "new-password" : "off"}
-        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
-      />
-      {hint && <p className="mt-1 text-xs text-slate-600">{hint}</p>}
-    </div>
-  );
-}

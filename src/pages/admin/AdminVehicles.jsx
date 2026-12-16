@@ -1,6 +1,8 @@
 import { useId, useMemo, useState, useRef } from "react";
 import { useData } from "../../context/DataContext";
 import { useToast } from "../../context/ToastContext";
+import Field, { Label, inputClass } from "../../components/Field";
+import InfoTip from "../../components/InfoTip";
 import { ConfirmDialog } from "../../components/Modal";
 import { formatBytes, preparePhoto } from "../../utils/imageCompression";
 import { uploadPhoto } from "../../lib/api";
@@ -230,11 +232,7 @@ function VehicleForm({
   const [pending, setPending] = useState([]);
   const [saving, setSaving] = useState(false);
   const ids = {
-    name: useId(),
     category: useId(),
-    tagline: useId(),
-    description: useId(),
-    youtube: useId(),
   };
 
   const totalImages = draft.images.length + pending.length;
@@ -400,24 +398,15 @@ function VehicleForm({
         )}
       </div>
 
-      <div>
-        <label htmlFor={ids.name} className="block text-sm font-medium text-slate-700 mb-1">
-          Nama Unit *
-        </label>
-        <input
-          id={ids.name}
-          type="text"
-          value={draft.name}
-          onChange={(e) => setDraft((p) => ({ ...p, name: e.target.value }))}
-          required
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
-        />
-      </div>
+      <Field
+        label="Nama Unit"
+        required
+        value={draft.name}
+        onChange={(v) => setDraft((p) => ({ ...p, name: v }))}
+      />
 
       <div>
-        <label htmlFor={ids.category} className="block text-sm font-medium text-slate-700 mb-1">
-          Kategori *
-        </label>
+        <Label htmlFor={ids.category} required>Kategori</Label>
         <select
           id={ids.category}
           value={draft.categoryId}
@@ -425,7 +414,7 @@ function VehicleForm({
             setDraft((p) => ({ ...p, categoryId: e.target.value }))
           }
           required
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+          className={`${inputClass} bg-white`}
         >
           <option value="">Pilih kategori</option>
           {categories.map((c) => (
@@ -436,58 +425,31 @@ function VehicleForm({
         </select>
       </div>
 
-      <div>
-        <label htmlFor={ids.tagline} className="block text-sm font-medium text-slate-700 mb-1">
-          Tagline Singkat
-        </label>
-        <input
-          id={ids.tagline}
-          type="text"
-          value={draft.tagline}
-          onChange={(e) => setDraft((p) => ({ ...p, tagline: e.target.value }))}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
-        />
-      </div>
-
-      <div>
-        <label htmlFor={ids.description} className="block text-sm font-medium text-slate-700 mb-1">
-          Deskripsi
-        </label>
-        <textarea
-          id={ids.description}
-          rows="4"
-          value={draft.description}
-          onChange={(e) =>
-            setDraft((p) => ({ ...p, description: e.target.value }))
-          }
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
-        />
-      </div>
-
-      <div>
-        <label htmlFor={ids.youtube} className="block text-sm font-medium text-slate-700 mb-1">
-          URL Video YouTube
-        </label>
-        <input
-          id={ids.youtube}
-          type="url"
-          value={draft.youtubeUrl || ""}
-          onChange={(e) =>
-            setDraft((p) => ({ ...p, youtubeUrl: e.target.value }))
-          }
-          placeholder="https://www.youtube.com/watch?v=XXXXXXXX"
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
-        />
-        <p className="mt-1 text-xs text-slate-600">
-          Video akan tampil di slideshow detail unit (signage & web). Kosongkan
-          jika tidak ada video.
-        </p>
-      </div>
+      <Field
+        label="Tagline Singkat"
+        value={draft.tagline}
+        onChange={(v) => setDraft((p) => ({ ...p, tagline: v }))}
+      />
+      <Field
+        label="Deskripsi"
+        rows="4"
+        value={draft.description}
+        onChange={(v) => setDraft((p) => ({ ...p, description: v }))}
+      />
+      <Field
+        label="URL Video YouTube"
+        type="url"
+        value={draft.youtubeUrl}
+        onChange={(v) => setDraft((p) => ({ ...p, youtubeUrl: v }))}
+        placeholder="https://www.youtube.com/watch?v=..."
+        hint="Opsional. Tampil di slideshow detail unit (web dan signage)."
+      />
 
       <div>
         <div className="flex items-center justify-between mb-2">
-          <p className="block text-sm font-medium text-slate-700">
+          <p className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
             Foto Slideshow
+            <InfoTip>Bisa pilih beberapa sekaligus; dikecilkan otomatis ke 1600 px. Foto pertama jadi cover.</InfoTip>
           </p>
           <span
             className={`text-xs font-semibold ${
@@ -541,7 +503,7 @@ function VehicleForm({
                   isUploading ? "opacity-60" : ""
                 }`}
               >
-                Upload Foto ({slotsLeft} slot tersisa)
+                Upload Foto
                 <input
                   type="file"
                   accept="image/*"
@@ -561,15 +523,10 @@ function VehicleForm({
           )}
           {slotsLeft <= 0 && (
             <p className="text-xs text-secondary-700 bg-secondary-50 border border-secondary-200 rounded px-3 py-2">
-              Sudah mencapai batas maksimal {MAX_IMAGES} foto. Hapus salah
-              satu untuk mengganti.
+              Batas {MAX_IMAGES} foto tercapai. Hapus satu untuk mengganti.
             </p>
           )}
         </div>
-        <p className="mt-1.5 text-xs text-slate-600">
-          Bisa pilih beberapa foto sekaligus. Foto otomatis dikecilkan (sisi
-          terpanjang 1600 px) sebelum diunggah. Foto pertama jadi cover.
-        </p>
       </div>
 
       <div>

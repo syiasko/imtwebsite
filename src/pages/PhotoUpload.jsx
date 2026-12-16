@@ -80,9 +80,8 @@ export default function PhotoUpload() {
         {info ? (
           <>
             <p className="mt-2 text-sm text-slate-600">
-              Foto untuk <strong className="text-slate-900">{info.vehicle}</strong>.
-              Sekarang {info.photos} dari {info.max} foto. Foto otomatis dikompres
-              dan langsung tayang di website.
+              <strong className="text-slate-900">{info.vehicle}</strong> · {info.photos}/{info.max} foto.
+              Langsung tayang di website.
             </p>
             {room > 0 ? (
               <label

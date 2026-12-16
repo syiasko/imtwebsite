@@ -38,7 +38,7 @@ export const translations = {
 
     "section.showcaseTitle": "Unit Unggulan",
     "section.showcaseSubtitle":
-      "Beberapa unit yang sering kami produksi. Klik untuk melihat spesifikasi lengkap.",
+      "Beberapa unit yang sering kami produksi.",
     "section.allProducts": "Lihat semua produk",
 
     "cta.customTitle": "Butuh konfigurasi khusus?",
@@ -83,16 +83,15 @@ export const translations = {
     "slideshow.thumb": "Tampilkan gambar {index}",
 
     "map.title": "Lokasi kami di Google Maps",
-    "map.hint": "Buka langsung di Google Maps",
     "map.open": "Buka peta",
 
     "catalog.title": "Katalog Produk",
     "catalog.desc":
-      "Katalog ini dibuat otomatis dari daftar produk di website, jadi selalu memuat unit terbaru.",
+      "Dibuat otomatis dari daftar produk, selalu memuat unit terbaru.",
     "catalog.download": "Download PDF",
-    "catalog.preparing": "Menyiapkan foto...",
-    "catalog.hint":
-      "Di jendela cetak, pilih \"Simpan sebagai PDF\" sebagai printer.",
+    "catalog.preparing": "Membuat PDF...",
+    "catalog.preparingHint": "Mengumpulkan foto semua unit, biasanya beberapa detik.",
+    "catalog.failed": "PDF gagal dibuat. Periksa koneksi internet lalu coba lagi.",
     "catalog.empty": "Belum ada produk untuk ditampilkan di katalog.",
 
     "contact.title": "Hubungi Tim {brand}",
@@ -169,7 +168,7 @@ export const translations = {
 
     "section.showcaseTitle": "Featured Units",
     "section.showcaseSubtitle":
-      "A selection of units we frequently produce. Click to see full specs.",
+      "A selection of units we frequently produce.",
     "section.allProducts": "See all products",
 
     "cta.customTitle": "Need a custom configuration?",
@@ -215,16 +214,15 @@ export const translations = {
     "slideshow.thumb": "Show image {index}",
 
     "map.title": "Our location on Google Maps",
-    "map.hint": "Open directly in Google Maps",
     "map.open": "Open map",
 
     "catalog.title": "Product Catalog",
     "catalog.desc":
-      "This catalog is built automatically from the products on our website, so it always shows the latest units.",
+      "Built from our product list, so it always shows the latest units.",
     "catalog.download": "Download PDF",
-    "catalog.preparing": "Loading photos...",
-    "catalog.hint":
-      "In the print window, choose \"Save as PDF\" as the printer.",
+    "catalog.preparing": "Creating PDF...",
+    "catalog.preparingHint": "Collecting every unit's photo, usually a few seconds.",
+    "catalog.failed": "Could not create the PDF. Check your connection and try again.",
     "catalog.empty": "There are no products to show in the catalog yet.",
 
     "contact.title": "Get in touch with {brand}",

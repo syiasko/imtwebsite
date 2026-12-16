@@ -173,9 +173,6 @@ export default function AdminMessages() {
       <div className="lg:col-span-3 min-w-0 space-y-4">
         <div className="bg-white rounded-2xl border border-slate-200 p-4">
           <h2 className="font-semibold text-slate-900">Pesan Kontak</h2>
-          <p className="text-sm text-slate-600 mt-0.5">
-            Total {counts.all} pesan, {counts[STATUS_NEW]} belum dibaca.
-          </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {FILTERS.map((f) => {
               const count = counts[f.key] ?? 0;
@@ -203,7 +200,7 @@ export default function AdminMessages() {
           {filtered.length === 0 && (
             <li className="rounded-2xl border-2 border-dashed border-slate-300 p-10 text-center text-slate-600">
               {messages.length === 0
-                ? "Belum ada pesan masuk. Pesan yang dikirim lewat form Kontak di website akan muncul di sini."
+                ? "Belum ada pesan dari form Kontak."
                 : `Tidak ada pesan berstatus "${FILTERS.find((f) => f.key === filter)?.label}".`}
               {messages.length > 0 && (
                 <button
@@ -273,7 +270,7 @@ export default function AdminMessages() {
           {!opened ? (
             <div className="bg-white rounded-2xl border-2 border-dashed border-slate-300 p-10 text-center text-slate-600">
               <p className="text-sm">
-                Pilih pesan dari daftar untuk melihat detail dan membalas.
+                Pilih pesan untuk melihat detail.
               </p>
             </div>
           ) : (
