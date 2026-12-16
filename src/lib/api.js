@@ -1,11 +1,13 @@
 // Browser data access: Supabase for catalog/settings/messages/users/tokens,
-// R2 (through /api/media) for files, Firestore only for the signage greeting.
-// Visitors read the catalog through the CDN cache (api/catalog.js) instead.
+// R2 (through /api/media) for files, Firestore for the signage greeting.
+// Visitors read the catalog from localStorage and fetch the CDN copy
+// (api/catalog.js) only when its version changes (catalogSync.js).
 // Rows are mapped to the camelCase shapes the UI has always used.
 import { app as firebaseApp } from "../firebase/config";
 import { getIdToken } from "./firebaseAuth";
 import { MEDIA_BASE_URL, supabase } from "./supabase";
 import { mediaKey, mediaUrl } from "./media";
+import { watchCatalog } from "./catalogSync";
 
 const must = ({ data, error }) => {
   if (error) throw error;
@@ -68,24 +70,33 @@ export const fetchCategories = async () =>
 export const fetchVehicles = async () =>
   must(await supabase.from("vehicles").select("*").order("id")).map(toVehicle);
 
-// Visitors load the CDN-cached copy from api/catalog.js. Plain `vite` has no
-// api/ routes, so local dev falls back to querying Supabase directly.
-export const fetchPublicCatalog = async () => {
+// Visitors keep the catalog in localStorage and fetch /api/catalog only when
+// its version changes (src/lib/catalogSync.js). Plain `vite` has no api/
+// routes, so local dev falls back to querying Supabase directly.
+const fetchPublicCatalog = async (version) => {
   try {
-    const res = await fetch("/api/catalog");
+    const res = await fetch(version ? `/api/catalog?v=${version}` : "/api/catalog");
     if (!res.ok) throw new Error(`Katalog gagal dimuat (${res.status}).`);
-    const data = await res.json();
-    return { ...data, vehicles: data.vehicles.map(toVehicle) };
+    return await res.json();
   } catch (err) {
     if (!import.meta.env.DEV) throw err;
     const [categories, vehicles, company] = await Promise.all([
       fetchCategories(),
-      fetchVehicles(),
+      must(await supabase.from("vehicles").select("*").order("id")),
       fetchCompany(),
     ]);
-    return { categories, vehicles, company };
+    return { categories, vehicles, company, version: version || 0 };
   }
 };
+
+// cb({ categories, vehicles, company }) on the saved copy and on every new
+// version. Returns an unsubscribe function.
+export const watchPublicCatalog = (cb, onError) =>
+  watchCatalog({
+    fetchCatalog: fetchPublicCatalog,
+    onData: (raw) => cb({ ...raw, vehicles: raw.vehicles.map(toVehicle) }),
+    onError,
+  });
 
 export const saveCategory = async (category) =>
   must(await supabase.from("categories").upsert(category));

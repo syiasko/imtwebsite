@@ -1,23 +1,7 @@
-// Public catalog for visitors, cached on Vercel's CDN so traffic spikes (bots
-// included) are served from the edge instead of querying Supabase per visit.
-// Staff read Supabase directly, so the panel always sees fresh data; visitors
-// see changes within CACHE_SECONDS.
-// GET -> { categories, vehicles, company } (raw rows, mapped in src/lib/api.js)
-import { sendJson } from "../server/http.mjs";
-import { loadCatalog } from "../server/catalog.mjs";
+// Public catalog for visitors: GET /api/catalog?v=<version>
+// -> { categories, vehicles, company, version } (raw rows, mapped in
+// src/lib/api.js). Fetched only when the catalog version changes; see
+// server/catalog.mjs. Staff read Supabase directly.
+import { catalogHandler } from "../server/catalog.mjs";
 
-const CACHE_SECONDS = 300;
-// If Supabase is down or paused, keep serving the last good copy for a week.
-const STALE_SECONDS = 7 * 24 * 60 * 60;
-
-export default async function handler(req, res) {
-  if (req.method !== "GET") return sendJson(res, 405, { error: "Method not allowed" }, { Allow: "GET" });
-  try {
-    sendJson(res, 200, await loadCatalog(), {
-      "Cache-Control": `public, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=${STALE_SECONDS}`,
-    });
-  } catch (err) {
-    console.error(err);
-    sendJson(res, 503, { error: "Katalog sedang tidak tersedia." }, { "Cache-Control": "no-store" });
-  }
-}
+export default catalogHandler((catalog) => catalog);

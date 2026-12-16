@@ -42,9 +42,9 @@ aktif. Token bertindak sebagai akun pembuatnya, dengan role-nya. Lihat
   Skema dan RLS di `supabase/migrations/`
 - **Cloudflare R2**: foto unit (ukuran penuh 1600 px dan kecil 640 px),
   dilayani lewat CDN di `https://artu.imtindonesia.com`
-- **Firebase**: hanya greeting signage (`settings/greeting` di Firestore,
-  realtime ke TV) dan Analytics. Produk di signage tidak dari Firestore lagi
-  (lihat [Signage TV](#signage-tv))
+- **Firebase**: bagian realtime saja: greeting signage (`settings/greeting`)
+  dan versi katalog (`signals/catalog`) di Firestore, plus Analytics. Katalog
+  sendiri tidak di Firestore (lihat [Sinkron katalog](#sinkron-katalog))
 - **Vercel**: hosting + fungsi `api/` (upload media, akun, greeting, MCP)
 
 ## Arsitektur data
@@ -75,24 +75,56 @@ aktif. Token bertindak sebagai akun pembuatnya, dengan role-nya. Lihat
    `artu.imtindonesia.com` (R2, bucket, Settings, Custom Domains). Jangan
    pakai URL `r2.dev`: sebagian ISP di Indonesia memblokirnya.
 4. **Vercel env**: isi semua variabel server di `.env.example`
-   (`SUPABASE_SECRET_KEY`, `R2_*`, `MEDIA_BASE_URL`, `FIREBASE_SERVICE_ACCOUNT`).
+   (`SUPABASE_SECRET_KEY`, `R2_*`, `MEDIA_BASE_URL`, `FIREBASE_SERVICE_ACCOUNT`,
+   `CATALOG_WEBHOOK_SECRET`).
    `FIREBASE_SERVICE_ACCOUNT` wajib: server memakainya untuk memeriksa login.
    Variabel `VITE_*` publik sudah ada di `.env.production`.
-5. **Firestore rules**: `firebase deploy --only firestore:rules` (hanya
-   `settings/greeting` yang bisa dibaca; semua tulis lewat server). Deploy
-   setelah aplikasi TV membaca produk dari `/api/signage`, karena build TV lama
-   masih membaca `categories` / `vehicles` di Firestore.
-6. **Heartbeat Supabase**: `api/heartbeat.js` menjalankan satu query kecil
+5. **Firestore rules**: `firebase deploy --only firestore:rules` (yang bisa
+   dibaca hanya `settings/greeting`, `signals/catalog`, dan sementara salinan
+   katalog lama untuk build TV sekarang; semua tulis lewat server).
+6. **Sinyal katalog**: buat secret acak (`openssl rand -hex 32`), isi sebagai
+   `CATALOG_WEBHOOK_SECRET` di Vercel, lalu simpan di Vault Supabase (SQL
+   Editor) setelah migrasi `20261217000000_catalog_changed_webhook.sql`:
+   ```sql
+   select vault.create_secret('https://www.imtindonesia.com/api/catalog-changed', 'catalog_webhook_url');
+   select vault.create_secret('<secret yang sama>', 'catalog_webhook_secret');
+   ```
+   Sebelum dua secret itu ada, trigger tidak melakukan apa-apa dan pengunjung
+   tetap dapat katalog (tanpa pembaruan otomatis).
+7. **Heartbeat Supabase**: `api/heartbeat.js` menjalankan satu query kecil
    setiap 5 hari (jadwal `supabase-heartbeat` di `vercel.json`, jam 03.00 WIB)
    supaya project free plan tidak di-pause. Hanya aktif di Production; riwayat
    dan tombol **Run Schedule** ada di dashboard Vercel, menu Schedules.
-7. **Lindungi kuota free plan dari lonjakan bot** (sekali, di dashboard):
+8. **Lindungi kuota free plan dari lonjakan bot** (sekali, di dashboard):
    - Vercel, Firewall: aktifkan **Bot Protection** dan **AI Bots** (managed
      rules), lalu buat rate limit untuk path `/api/` per IP.
    - Cloudflare, zona `imtindonesia.com`: aktifkan **Bot Fight Mode**; buat
      rate limiting rule untuk host `artu.imtindonesia.com`; di Billing,
      Notifications, pasang alert pemakaian R2. R2 satu-satunya layanan di sini
      yang bisa menagih biaya kalau melewati kuota gratis.
+
+## Sinkron katalog
+
+Katalog hanya diminta ulang kalau datanya berubah. Selama tidak ada
+perubahan, website dan signage memakai salinan di perangkat, tanpa request ke
+CDN atau database.
+
+1. Panel, AI agent, atau skrip mengubah `categories`, `vehicles`, atau
+   `settings` di Supabase.
+2. Trigger database (pg_net) memanggil `api/catalog-changed.js`, yang
+   menulis `signals/catalog { version }` di Firestore. Versinya timestamp.
+3. Website dan TV mendengarkan dokumen itu (`onSnapshot`, satu read per
+   kunjungan plus satu per perubahan). Kalau versinya lebih baru dari
+   salinan di `localStorage`, mereka mengambil `/api/catalog?v=<versi>`
+   (TV: `/api/signage?v=<versi>`) sekali.
+4. URL berversi di-cache permanen di CDN dan browser, jadi Supabase di-query
+   sekali per perubahan. Versi yang tidak dikenal di-redirect ke versi
+   sekarang tanpa query, jadi tidak bisa dipakai menembus cache.
+
+Kunjungan pertama (belum ada salinan) langsung mengambil `/api/catalog`
+tanpa versi (cache CDN 5 menit, salinan terakhir tetap disajikan sampai 7 hari
+kalau Supabase mati). Staf di panel membaca Supabase langsung lewat Supabase
+Realtime. Kode klien: `src/lib/catalogSync.js`.
 
 ## Signage TV
 
@@ -101,15 +133,14 @@ Database signage dipisah per jenis data:
 | Data | Sumber | Cara baca di TV |
 | --- | --- | --- |
 | Greeting (teks sambutan, nama tamu) | Firestore `settings/greeting` | `onSnapshot`, realtime |
-| Kategori, unit, foto, data perusahaan | Supabase (sama dengan website) | `GET /api/signage` |
+| Kategori, unit, foto, data perusahaan | Supabase (sama dengan website) | `GET /api/signage?v=<versi>` saat `signals/catalog` berubah |
 
-`/api/signage` mengembalikan `{ categories, vehicles, company, updatedAt }`
+`/api/signage` mengembalikan `{ categories, vehicles, company, version }`
 dengan bentuk yang sama seperti dokumen Firestore lama (`categoryId`,
 `youtubeUrl`, `images` berupa URL penuh, plus `thumbs` versi kecil), jadi
 aplikasi TV cukup mengganti pembacaan koleksi Firestore dengan satu fetch.
-Respons di-cache CDN 60 detik dan CORS terbuka; TV cukup polling tiap
-1-5 menit. Perubahan unit dari panel tampil di TV paling lambat sekitar
-1 menit, greeting langsung.
+CORS terbuka. Greeting dan perubahan unit tampil di TV dalam hitungan detik,
+tanpa polling.
 
 Contoh di aplikasi TV (web):
 
@@ -119,33 +150,39 @@ import { doc, getFirestore, onSnapshot } from "firebase/firestore";
 // Greeting: realtime dari Firestore
 onSnapshot(doc(getFirestore(app), "settings", "greeting"), (s) => showGreeting(s.data()));
 
-// Produk: dari Supabase lewat website
-const loadProducts = async () => {
-  const res = await fetch("https://www.imtindonesia.com/api/signage");
-  if (res.ok) showProducts(await res.json()); // gagal: tetap tampilkan data terakhir
-};
-loadProducts();
-setInterval(loadProducts, 2 * 60 * 1000);
+// Produk: dari salinan lokal; fetch hanya saat versi katalog berubah
+const saved = JSON.parse(localStorage.getItem("imt.signage") || "null");
+if (saved) showProducts(saved);
+onSnapshot(doc(getFirestore(app), "signals", "catalog"), async (s) => {
+  const version = s.data()?.version;
+  if (!version || version <= (saved?.version || 0)) return;
+  const res = await fetch(`https://www.imtindonesia.com/api/signage?v=${version}`);
+  if (!res.ok) return; // gagal: tetap tampilkan data terakhir
+  const data = await res.json();
+  localStorage.setItem("imt.signage", JSON.stringify(data));
+  showProducts(data);
+});
 ```
 
 Urutan pindah:
 1. Deploy website ini (endpoint `/api/signage` aktif).
 2. Ubah aplikasi TV seperti contoh di atas, lalu pasang di TV.
-3. `firebase deploy --only firestore:rules`
+3. Hapus blok TEMPORARY di `firestore.rules`, lalu
+   `firebase deploy --only firestore:rules`.
 4. Hapus salinan katalog lama di Firestore:
    `node --env-file=.env.local scripts/cleanup-firestore-legacy.mjs --catalog`
    (dry run), lalu ulangi dengan `--apply`.
 
 ### Pencegahan lonjakan traffic di kode
 
-- Pengunjung memuat katalog dari `api/catalog.js` yang di-cache CDN Vercel
-  5 menit, bukan query Supabase per kunjungan. Kalau Supabase mati, salinan
-  terakhir tetap disajikan sampai 7 hari. Perubahan dari panel terlihat
-  pengunjung paling lambat 5 menit; staf membaca Supabase langsung.
+- Pengunjung memakai salinan katalog di `localStorage` dan hanya mengambil
+  `api/catalog.js` saat versinya berubah (lihat [Sinkron katalog](#sinkron-katalog)).
+  Supabase di-query sekali per perubahan, bukan per kunjungan.
 - Form kontak lewat `api/contact.js` dengan BotID. Browser tidak bisa insert
   langsung ke `contact_messages` (migrasi `20261208000000_contact_via_api.sql`).
-- Firestore (greeting) dan SDK-nya hanya dimuat di panel admin, jadi
-  pengunjung tidak memakai kuota Firestore.
+- Pengunjung hanya membaca satu dokumen Firestore (`signals/catalog`): satu
+  read per kunjungan plus satu per perubahan katalog. SDK Firestore dimuat
+  setelah halaman tampil.
 - Foto di R2 punya `Cache-Control: immutable` 1 tahun, jadi disajikan
   dari cache Cloudflare tanpa membaca R2 lagi.
 
@@ -173,14 +210,15 @@ npm run preview  # preview hasil build
 ## Struktur
 
 ```
-api/                 fungsi Vercel: catalog.js, signage.js, media.js, admin-users.js,
-                     greeting.js, mcp.js
+api/                 fungsi Vercel: catalog.js, signage.js, catalog-changed.js, media.js,
+                     admin-users.js, greeting.js, mcp.js
 server/              helper server: Supabase service client, R2, greeting, akun
 mcp/tools.mjs        tools MCP (dipakai api/mcp.js)
 scripts/             migrasi Firestore -> Supabase + R2
 supabase/migrations/ skema + RLS
 src/
-  lib/               supabase.js (client), api.js (akses data), media.js, staff.js,
+  lib/               supabase.js (client), api.js (akses data), catalogSync.js
+                     (cache katalog + sinyal versi), media.js, staff.js,
                      firebaseAuth.js (login, dimuat hanya di panel)
   firebase/config.js Analytics; greeting (Firestore) dimuat di panel
   context/           AuthContext (Firebase Auth), DataContext (data + aksi)

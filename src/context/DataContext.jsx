@@ -63,25 +63,34 @@ export function DataProvider({ children }) {
     []
   );
 
-  // Public catalog: one CDN-cached request, then served from memory.
-  useEffect(() => {
-    api
-      .fetchPublicCatalog()
-      .then((data) => {
-        setCategories(data.categories);
-        setVehicles(data.vehicles);
-        setCompany(normalizeCompany(data.company));
-        setLoadError(null);
-      })
-      .catch((err) => {
-        console.error("Gagal memuat data:", err);
-        setLoadError(err);
-      })
-      .finally(() => setLoading(false));
-  }, []);
+  // Public catalog: from localStorage, refetched only when its version
+  // changes (src/lib/catalogSync.js). Staff get Supabase directly below, so
+  // the cached copy must not overwrite what they see.
+  const isStaffRef = useRef(isStaff);
+  isStaffRef.current = isStaff;
+  useEffect(
+    () =>
+      api.watchPublicCatalog(
+        (data) => {
+          if (!isStaffRef.current) {
+            setCategories(data.categories);
+            setVehicles(data.vehicles);
+            setCompany(normalizeCompany(data.company));
+          }
+          setLoadError(null);
+          setLoading(false);
+        },
+        (err) => {
+          console.error("Gagal memuat data:", err);
+          setLoadError(err);
+          setLoading(false);
+        }
+      ),
+    []
+  );
 
   // The greeting stays in Firestore because the signage TV reads it there.
-  // Only the admin panel shows it, so visitors never touch Firestore.
+  // Only the admin panel shows it.
   useEffect(() => {
     if (!isAdmin) return undefined;
     return api.subscribeGreeting(
