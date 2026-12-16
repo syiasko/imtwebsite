@@ -42,8 +42,9 @@ aktif. Token bertindak sebagai akun pembuatnya, dengan role-nya. Lihat
   Skema dan RLS di `supabase/migrations/`
 - **Cloudflare R2**: foto unit (ukuran penuh 1600 px dan kecil 640 px),
   dilayani lewat CDN di `https://artu.imtindonesia.com`
-- **Firebase**: hanya greeting signage (`settings/greeting` di Firestore, dibaca
-  aplikasi TV) dan Analytics
+- **Firebase**: hanya greeting signage (`settings/greeting` di Firestore,
+  realtime ke TV) dan Analytics. Produk di signage tidak dari Firestore lagi
+  (lihat [Signage TV](#signage-tv))
 - **Vercel**: hosting + fungsi `api/` (upload media, akun, greeting, MCP)
 
 ## Arsitektur data
@@ -77,8 +78,10 @@ aktif. Token bertindak sebagai akun pembuatnya, dengan role-nya. Lihat
    (`SUPABASE_SECRET_KEY`, `R2_*`, `MEDIA_BASE_URL`, `FIREBASE_SERVICE_ACCOUNT`).
    `FIREBASE_SERVICE_ACCOUNT` wajib: server memakainya untuk memeriksa login.
    Variabel `VITE_*` publik sudah ada di `.env.production`.
-5. **Firestore rules**: `firebase deploy --only firestore:rules` (hanya greeting
-   yang bisa dibaca; semua tulis lewat server).
+5. **Firestore rules**: `firebase deploy --only firestore:rules` (hanya
+   `settings/greeting` yang bisa dibaca; semua tulis lewat server). Deploy
+   setelah aplikasi TV membaca produk dari `/api/signage`, karena build TV lama
+   masih membaca `categories` / `vehicles` di Firestore.
 6. **Heartbeat Supabase**: `api/heartbeat.js` menjalankan satu query kecil
    setiap 5 hari (jadwal `supabase-heartbeat` di `vercel.json`, jam 03.00 WIB)
    supaya project free plan tidak di-pause. Hanya aktif di Production; riwayat
@@ -90,6 +93,48 @@ aktif. Token bertindak sebagai akun pembuatnya, dengan role-nya. Lihat
      rate limiting rule untuk host `artu.imtindonesia.com`; di Billing,
      Notifications, pasang alert pemakaian R2. R2 satu-satunya layanan di sini
      yang bisa menagih biaya kalau melewati kuota gratis.
+
+## Signage TV
+
+Database signage dipisah per jenis data:
+
+| Data | Sumber | Cara baca di TV |
+| --- | --- | --- |
+| Greeting (teks sambutan, nama tamu) | Firestore `settings/greeting` | `onSnapshot`, realtime |
+| Kategori, unit, foto, data perusahaan | Supabase (sama dengan website) | `GET /api/signage` |
+
+`/api/signage` mengembalikan `{ categories, vehicles, company, updatedAt }`
+dengan bentuk yang sama seperti dokumen Firestore lama (`categoryId`,
+`youtubeUrl`, `images` berupa URL penuh, plus `thumbs` versi kecil), jadi
+aplikasi TV cukup mengganti pembacaan koleksi Firestore dengan satu fetch.
+Respons di-cache CDN 60 detik dan CORS terbuka; TV cukup polling tiap
+1-5 menit. Perubahan unit dari panel tampil di TV paling lambat sekitar
+1 menit, greeting langsung.
+
+Contoh di aplikasi TV (web):
+
+```js
+import { doc, getFirestore, onSnapshot } from "firebase/firestore";
+
+// Greeting: realtime dari Firestore
+onSnapshot(doc(getFirestore(app), "settings", "greeting"), (s) => showGreeting(s.data()));
+
+// Produk: dari Supabase lewat website
+const loadProducts = async () => {
+  const res = await fetch("https://www.imtindonesia.com/api/signage");
+  if (res.ok) showProducts(await res.json()); // gagal: tetap tampilkan data terakhir
+};
+loadProducts();
+setInterval(loadProducts, 2 * 60 * 1000);
+```
+
+Urutan pindah:
+1. Deploy website ini (endpoint `/api/signage` aktif).
+2. Ubah aplikasi TV seperti contoh di atas, lalu pasang di TV.
+3. `firebase deploy --only firestore:rules`
+4. Hapus salinan katalog lama di Firestore:
+   `node --env-file=.env.local scripts/cleanup-firestore-legacy.mjs --catalog`
+   (dry run), lalu ulangi dengan `--apply`.
 
 ### Pencegahan lonjakan traffic di kode
 
@@ -128,7 +173,8 @@ npm run preview  # preview hasil build
 ## Struktur
 
 ```
-api/                 fungsi Vercel: media.js, admin-users.js, greeting.js, mcp.js
+api/                 fungsi Vercel: catalog.js, signage.js, media.js, admin-users.js,
+                     greeting.js, mcp.js
 server/              helper server: Supabase service client, R2, greeting, akun
 mcp/tools.mjs        tools MCP (dipakai api/mcp.js)
 scripts/             migrasi Firestore -> Supabase + R2

@@ -1,25 +1,17 @@
 rules_version = '2';
 
-// Rules for after the Supabase cutover. The website keeps its catalog,
-// accounts and messages in Supabase; Firestore is left with:
-// - settings/greeting: written by api/greeting.js (Firebase Admin SDK, which
-//   bypasses these rules), read live by the signage TV
-// - categories, vehicles, settings/company: still read by the signage TV
-//   until it moves to Supabase
-// Clients can't write anything, and users / contact_messages (left over from
-// the Firebase-only site, incl. old password hashes) can't be read.
+// Firestore holds only the signage greeting (settings/greeting): written by
+// api/greeting.js (Firebase Admin SDK, which bypasses these rules) and read
+// live by the signage TV and the admin panel. Products and company data for
+// the signage come from Supabase through /api/signage, like the website.
+// Clients can't write anything, and nothing else can be read.
 //
 // Deploy via: firebase deploy --only firestore:rules
+// (only after the signage TV reads its products from /api/signage)
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /categories/{id} {
+    match /settings/greeting {
       allow read: if true;
-    }
-    match /vehicles/{id} {
-      allow read: if true;
-    }
-    match /settings/{id} {
-      allow read: if id in ['greeting', 'company'];
     }
     match /{document=**} {
       allow read, write: if false;
