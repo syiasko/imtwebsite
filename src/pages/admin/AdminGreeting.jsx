@@ -3,9 +3,7 @@ import Field, { SectionTitle } from "../../components/Field";
 import InfoTip from "../../components/InfoTip";
 import { useData } from "../../context/DataContext";
 import { AccessDenied, useIsAdmin } from "../Admin";
-
-const DEFAULT_TEXT =
-  "Selamat Datang di IMT Karoseri, Mitra Terpercaya Kendaraan Khusus Indonesia";
+import { DEFAULT_GREETING_TEXT as DEFAULT_TEXT } from "../../data/initialData";
 
 export default function AdminGreeting() {
   const isAdmin = useIsAdmin();

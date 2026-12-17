@@ -67,8 +67,9 @@ aktif. Token bertindak sebagai akun pembuatnya, dengan role-nya. Lihat
    Authentication, Sign In / Providers, Third-Party Auth: tambahkan
    **Firebase** dengan project ID `imtwebsite-ddf59`. Matikan juga **Allow new
    users to sign up** (Supabase Auth tidak dipakai lagi).
-2. **Firebase**: Authentication, Sign-in method: aktifkan **Email/Password**
-   (biarkan **Anonymous** aktif, aplikasi kiosk memakainya). Akun dibuat dari
+2. **Firebase**: Authentication, Sign-in method: aktifkan **Email/Password**.
+   **Anonymous** boleh dimatikan setelah signage versi baru (branch
+   `development` di imt-signage) tayang; versi lama masih memakainya. Akun dibuat dari
    panel (Pengguna) lewat `api/admin-users.js`, yang juga memasang claim
    `role: authenticated` yang diwajibkan Supabase.
 3. **R2**: bucket `imt-website-media`; hubungkan custom domain
@@ -189,14 +190,8 @@ Urutan pindah:
 Username login dipetakan ke email `<username>@imtwebsite-ddf59.firebaseapp.com`
 di Firebase Auth. Tidak ada email yang dikirim ke alamat itu.
 
-Pindah login dari Supabase Auth ke Firebase Auth (sekali, setelah migrasi
-`20261208000100_firebase_auth.sql`):
-`node --env-file=.env.local scripts/move-staff-to-firebase-auth.mjs --apply`.
-Password user tetap sama (hash bcrypt diimpor ke Firebase).
-
-Migrasi dari Firestore (sudah dijalankan sekali, aman diulang):
-`node --env-file=.env.local scripts/migrate-firestore-to-supabase.mjs`
-(opsinya dijelaskan di komentar awal file).
+Migrasi katalog dari Firestore dan login dari Supabase Auth sudah selesai;
+skripnya ada di riwayat git (commit sebelum skrip dihapus).
 
 ## Cara menjalankan
 
@@ -204,6 +199,7 @@ Migrasi dari Firestore (sudah dijalankan sekali, aman diulang):
 npm install
 npm run dev      # localhost:5173
 npm run build    # produksi ke folder dist/
+npm test         # tes keamanan (link bertanda tangan, katalog, webhook)
 npm run preview  # preview hasil build
 ```
 

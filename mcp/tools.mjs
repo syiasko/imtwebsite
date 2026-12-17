@@ -82,7 +82,7 @@ const encodeJpeg = async (input, { maxDim, maxBytes }) => {
   return buf;
 };
 
-export const preparePhoto = async (input) => {
+const preparePhoto = async (input) => {
   await sharp(input).metadata(); // throws on non-images
   const [full, small] = await Promise.all([
     encodeJpeg(input, PHOTO_FULL),
@@ -404,7 +404,10 @@ export function registerTools(server, ctx) {
           .array(z.string())
           .optional()
           .describe("Image file contents as base64 (or data: URLs)"),
-        urls: z.array(z.string().url()).optional().describe("Public https image URLs to link"),
+        urls: z
+          .array(z.string().url().startsWith("https://", "Image URLs must use https"))
+          .optional()
+          .describe("Public https image URLs to link"),
         asCover: z.boolean().optional().describe("Put the new photos first"),
       },
       annotations: writes,

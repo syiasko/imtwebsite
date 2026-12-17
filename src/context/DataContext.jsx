@@ -11,6 +11,7 @@ import {
   initialCompanySettings,
   DEFAULT_MAPS_PLACE_QUERY,
   buildMapsEmbedUrl,
+  DEFAULT_GREETING_TEXT,
 } from "../data/initialData";
 import * as api from "../lib/api";
 import { slugify } from "../utils/slug";
@@ -41,7 +42,7 @@ export function DataProvider({ children }) {
   const [company, setCompany] = useState(initialCompanySettings);
   const [greeting, setGreeting] = useState({
     isActive: true,
-    text: "Selamat Datang di IMT Karoseri, Mitra Terpercaya Kendaraan Khusus Indonesia",
+    text: DEFAULT_GREETING_TEXT,
     guestGender: "Bapak/Ibu",
     guestName: "",
     guestTitle: "",

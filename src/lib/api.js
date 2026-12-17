@@ -75,7 +75,11 @@ export const fetchVehicles = async () =>
 // routes, so local dev falls back to querying Supabase directly.
 const fetchPublicCatalog = async (version) => {
   try {
-    const res = await fetch(version ? `/api/catalog?v=${version}` : "/api/catalog");
+    // Unversioned: make the browser ask the CDN, instead of reusing its own
+    // copy for up to a week (stale-while-revalidate applies to browsers too).
+    const res = version
+      ? await fetch(`/api/catalog?v=${version}`)
+      : await fetch("/api/catalog", { cache: "no-cache" });
     if (!res.ok) throw new Error(`Katalog gagal dimuat (${res.status}).`);
     return await res.json();
   } catch (err) {

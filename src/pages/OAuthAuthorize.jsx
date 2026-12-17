@@ -30,6 +30,37 @@ const CAN_DO = [
   "Khusus admin: Company Setting, greeting signage, dan pengguna panel",
 ];
 
+// Where "Izinkan" sends the one-time code. Anyone can register a client with
+// any name, so the destination is what tells a real chat app from a fake one.
+const KNOWN_HOSTS = [
+  "claude.ai",
+  "claude.com",
+  "chatgpt.com",
+  "chat.openai.com",
+  "gemini.google.com",
+  "localhost",
+  "127.0.0.1",
+  "[::1]",
+];
+
+// Desktop editors that receive the code through their own URL scheme.
+const KNOWN_SCHEMES = ["claude", "cursor", "vscode", "vscode-insiders", "windsurf"];
+
+const destinationOf = (redirectUri) => {
+  try {
+    const url = new URL(redirectUri);
+    const scheme = url.protocol.slice(0, -1);
+    if (scheme !== "https" && scheme !== "http") {
+      return { label: `aplikasi ${scheme}:// di perangkat ini`, known: KNOWN_SCHEMES.includes(scheme) };
+    }
+    const host = url.hostname;
+    const known = KNOWN_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+    return { label: url.host, known };
+  } catch {
+    return { label: redirectUri, known: false };
+  }
+};
+
 export default function OAuthAuthorize() {
   const { search } = useLocation();
   const { status, username, role, signOut } = useAuth();
@@ -37,6 +68,7 @@ export default function OAuthAuthorize() {
   const [client, setClient] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const destination = useMemo(() => destinationOf(params.redirect_uri || ""), [params]);
 
   useEffect(() => {
     if (params.response_type !== "code" || !params.client_id || !params.redirect_uri) {
@@ -127,6 +159,17 @@ export default function OAuthAuthorize() {
           website sebagai <strong className="text-slate-900">{username}</strong> ({role}).
           Perubahan yang dibuat lewat chat langsung tayang di website.
         </p>
+        <p className="mt-3 text-sm text-slate-700">
+          Setelah diizinkan, Anda diarahkan ke{" "}
+          <strong className="text-slate-900 break-all">{destination.label}</strong>.
+        </p>
+        {!destination.known && (
+          <p role="alert" className="mt-3 text-sm text-amber-900 bg-amber-50 border border-amber-300 px-3 py-2 rounded">
+            Alamat ini bukan aplikasi AI yang dikenal. Izinkan hanya jika Anda sendiri
+            yang baru saja menghubungkan aplikasi tersebut. Nama aplikasi bisa dipalsukan;
+            alamatnya tidak.
+          </p>
+        )}
         <ul className="mt-4 space-y-1.5 text-sm text-slate-700 list-disc pl-5">
           {CAN_DO.map((x) => (
             <li key={x}>{x}</li>
