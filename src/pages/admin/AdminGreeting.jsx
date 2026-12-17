@@ -96,7 +96,6 @@ function AdminGreetingInner() {
     if (hasA) {
       return (
         <span className="flex items-center gap-2">
-          {/* A Part */}
           <span className="text-secondary-400 font-extrabold">Selamat Datang</span>
           
           {hasName && (
@@ -123,7 +122,6 @@ function AdminGreetingInner() {
             </>
           )}
 
-          {/* B Part */}
           {bText && <span className="opacity-90">{bText}</span>}
         </span>
       );
@@ -143,7 +141,6 @@ function AdminGreetingInner() {
 
   return (
     <div className="space-y-8">
-      {/* Visual Live Simulator */}
       <div className="bg-slate-900 rounded-2xl border border-slate-800 p-6 relative overflow-hidden">
         <style dangerouslySetInnerHTML={{__html: `
           @keyframes previewMarquee {
@@ -174,7 +171,6 @@ function AdminGreetingInner() {
           </span>
         </div>
 
-        {/* Marquee Bar Emulator */}
         <div className={`h-[80px] rounded-xl border border-white/10 shadow-inner relative overflow-hidden flex items-center transition-all duration-500 ${
           draft.isActive 
             ? "bg-gradient-to-r from-primary-900 via-primary-700 to-primary-900 opacity-100 scale-100" 
@@ -182,20 +178,11 @@ function AdminGreetingInner() {
         }`}>
           {draft.isActive ? (
             <>
-              {/* Badge element */}
+              {/* Same label as the TV (imt-signage Greeting.jsx). */}
               <div className="relative z-10 h-full flex-shrink-0 bg-secondary-500 flex items-center px-6 skew-x-[-12deg] origin-top-left -ml-2 pr-8 shadow-md border-r-2 border-white/10">
-                <div className="skew-x-[12deg] flex items-center gap-2">
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-600"></span>
-                  </span>
-                  <span className="text-primary-950 font-black tracking-widest text-sm uppercase">
-                    LIVE
-                  </span>
-                </div>
+                <span className="skew-x-[12deg] text-primary-900 font-black text-sm">Sambutan</span>
               </div>
 
-              {/* Scrolling Text */}
               <div className="flex-1 overflow-hidden relative flex items-center h-full pl-4">
                 <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-primary-900 to-transparent z-20 pointer-events-none"></div>
                 <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-primary-900 to-transparent z-20 pointer-events-none"></div>
@@ -229,7 +216,6 @@ function AdminGreetingInner() {
         </div>
       </div>
 
-      {/* Main Configuration Form */}
       <form onSubmit={onSave} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
         <div className="flex items-center justify-between gap-4">
           <SectionTitle hint="Teks berjalan di atas aplikasi Signage dan Screensaver.">
@@ -312,7 +298,6 @@ function AdminGreetingInner() {
           hint="Selalu tampil, setelah nama tamu bila diisi. Kosong = teks bawaan."
         />
 
-        {/* Submit Actions */}
         <div className="flex items-center gap-3 pt-2 border-t border-slate-100">
           <button
             type="submit"

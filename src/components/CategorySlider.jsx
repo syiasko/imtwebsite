@@ -115,7 +115,6 @@ export default function CategorySlider({ categories, vehicles }) {
         })}
       </div>
 
-      {/* Edge fades */}
       <div
         className={`pointer-events-none absolute inset-y-0 left-0 w-12 bg-gradient-to-r from-slate-50 to-transparent transition-opacity ${
           overflow.left ? "opacity-100" : "opacity-0"
@@ -129,7 +128,6 @@ export default function CategorySlider({ categories, vehicles }) {
         aria-hidden
       />
 
-      {/* Arrow buttons */}
       <button
         type="button"
         onClick={prev}
@@ -153,7 +151,6 @@ export default function CategorySlider({ categories, vehicles }) {
         </svg>
       </button>
 
-      {/* Dots */}
       <div className="mt-2 flex items-center justify-center">
         {categories.map((c, i) => (
           <button
