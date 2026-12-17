@@ -91,22 +91,24 @@ const staffProfile = async (uid) => {
 };
 
 // Creates the ai_tokens row and the refresh token that can replace it.
-const issueTokens = async ({ uid, name, clientHash, carry = {} }) => {
+const issueTokens = async ({ uid, name, clientHash, codeHash = null, carry = {} }) => {
   const { id, token, prefix, tokenHash } = await generateToken();
-  must(
-    await supabaseAdmin()
-      .from("ai_tokens")
-      .insert({
-        id,
-        user_id: uid,
-        name: name.slice(0, 80),
-        prefix,
-        token_hash: tokenHash,
-        expires_at: new Date(Date.now() + ACCESS_TTL * 1000).toISOString(),
-        last_used_at: carry.last_used_at ?? null,
-        last_client: carry.last_client ?? "",
-      })
-  );
+  const { error } = await supabaseAdmin()
+    .from("ai_tokens")
+    .insert({
+      id,
+      user_id: uid,
+      name: name.slice(0, 80),
+      prefix,
+      token_hash: tokenHash,
+      expires_at: new Date(Date.now() + ACCESS_TTL * 1000).toISOString(),
+      last_used_at: carry.last_used_at ?? null,
+      last_client: carry.last_client ?? "",
+      code_hash: carry.code_hash ?? codeHash,
+    });
+  // 23505: this code already made a token (codes are single use).
+  if (error?.code === "23505") throw new OAuthError("invalid_grant", "Kode otorisasi sudah dipakai.");
+  if (error) throw error;
   return {
     access_token: token,
     token_type: "Bearer",
@@ -187,8 +189,6 @@ const ops = {
     if (body.resource && !String(body.resource).startsWith(origin)) {
       throw new OAuthError("invalid_target", "resource bukan server MCP website ini.");
     }
-    // Stateless, so a code could be replayed within its 5 minutes; PKCE means
-    // only the app holding the code_verifier can redeem it.
     const code = sign(
       "code",
       { c: sha256(body.client_id), u: user.uid, r: body.redirect_uri, cc: body.code_challenge, n: client.n },
@@ -213,19 +213,23 @@ const ops = {
         throw new OAuthError("invalid_grant", "code_verifier tidak cocok (PKCE).");
       }
       await staffProfile(code.u);
-      result = await issueTokens({ uid: code.u, name: code.n, clientHash: code.c });
+      result = await issueTokens({ uid: code.u, name: code.n, clientHash: code.c, codeHash: sha256(p.code) });
     } else if (p.grant_type === "refresh_token") {
       const rt = verify("refresh", p.refresh_token);
       if (!rt) throw new OAuthError("invalid_grant", "Refresh token tidak valid atau kedaluwarsa.");
       if (p.client_id && sha256(p.client_id) !== rt.c) throw new OAuthError("invalid_grant", "Refresh token ini untuk client lain.");
-      const sb = supabaseAdmin();
-      // Revoked in the panel (row deleted) or already rotated: refuse.
-      const old = must(
-        await sb.from("ai_tokens").select("id, last_used_at, last_client").eq("id", rt.t).eq("user_id", rt.u).maybeSingle()
+      await staffProfile(rt.u);
+      // Delete-and-return claims the row: of two concurrent refreshes only one
+      // gets it. No row: revoked in the panel or already rotated.
+      const [old] = must(
+        await supabaseAdmin()
+          .from("ai_tokens")
+          .delete()
+          .eq("id", rt.t)
+          .eq("user_id", rt.u)
+          .select("last_used_at, last_client, code_hash")
       );
       if (!old) throw new OAuthError("invalid_grant", "Akses sudah dicabut. Hubungkan ulang aplikasinya.");
-      await staffProfile(rt.u);
-      must(await sb.from("ai_tokens").delete().eq("id", old.id));
       result = await issueTokens({ uid: rt.u, name: rt.n, clientHash: rt.c, carry: old });
     } else {
       throw new OAuthError("unsupported_grant_type", "grant_type harus authorization_code atau refresh_token.");
