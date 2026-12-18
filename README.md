@@ -67,9 +67,8 @@ aktif. Token bertindak sebagai akun pembuatnya, dengan role-nya. Lihat
    Authentication, Sign In / Providers, Third-Party Auth: tambahkan
    **Firebase** dengan project ID `imtwebsite-ddf59`. Matikan juga **Allow new
    users to sign up** (Supabase Auth tidak dipakai lagi).
-2. **Firebase**: Authentication, Sign-in method: aktifkan **Email/Password**.
-   **Anonymous** boleh dimatikan setelah signage versi baru (branch
-   `development` di imt-signage) tayang; versi lama masih memakainya. Akun dibuat dari
+2. **Firebase**: Authentication, Sign-in method: aktifkan **Email/Password**
+   saja (**Anonymous** mati; tidak ada aplikasi yang memakainya). Akun dibuat dari
    panel (Pengguna) lewat `api/admin-users.js`, yang juga memasang claim
    `role: authenticated` yang diwajibkan Supabase.
 3. **R2**: bucket `imt-website-media`; hubungkan custom domain
@@ -81,8 +80,8 @@ aktif. Token bertindak sebagai akun pembuatnya, dengan role-nya. Lihat
    `FIREBASE_SERVICE_ACCOUNT` wajib: server memakainya untuk memeriksa login.
    Variabel `VITE_*` publik sudah ada di `.env.production`.
 5. **Firestore rules**: `firebase deploy --only firestore:rules` (yang bisa
-   dibaca hanya `settings/greeting`, `signals/catalog`, dan sementara salinan
-   katalog lama untuk build TV sekarang; semua tulis lewat server).
+   dibaca hanya `settings/greeting` dan `signals/catalog`; semua tulis lewat
+   server).
 6. **Sinyal katalog**: buat secret acak (`openssl rand -hex 32`), isi sebagai
    `CATALOG_WEBHOOK_SECRET` di Vercel, lalu simpan di Vault Supabase (SQL
    Editor) setelah migrasi `20261217000000_catalog_changed_webhook.sql`:
@@ -165,14 +164,11 @@ onSnapshot(doc(getFirestore(app), "signals", "catalog"), async (s) => {
 });
 ```
 
-Urutan pindah:
-1. Deploy website ini (endpoint `/api/signage` aktif).
-2. Ubah aplikasi TV seperti contoh di atas, lalu pasang di TV.
-3. Hapus blok TEMPORARY di `firestore.rules`, lalu
-   `firebase deploy --only firestore:rules`.
-4. Hapus salinan katalog lama di Firestore:
-   `node --env-file=.env.local scripts/cleanup-firestore-legacy.mjs --catalog`
-   (dry run), lalu ulangi dengan `--apply`.
+Sisa pindahan (sekali): bawa password staf dari situs lama
+(`scripts/use-live-passwords.mjs --apply`), lalu hapus salinan lama di
+Firestore (`scripts/cleanup-firestore-legacy.mjs --catalog`, dry run, lalu
+`--apply`). Urutannya penting: skrip pertama membaca koleksi `users` yang
+dihapus skrip kedua.
 
 ### Pencegahan lonjakan traffic di kode
 

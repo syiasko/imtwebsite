@@ -17,18 +17,6 @@ service cloud.firestore {
     match /signals/catalog {
       allow read: if true;
     }
-    // TEMPORARY: the current signage build still reads its products from
-    // these old copies. Remove this block once the TV reads /api/signage,
-    // then run scripts/cleanup-firestore-legacy.mjs --catalog.
-    match /categories/{id} {
-      allow read: if true;
-    }
-    match /vehicles/{id} {
-      allow read: if true;
-    }
-    match /settings/company {
-      allow read: if true;
-    }
     match /{document=**} {
       allow read, write: if false;
     }
