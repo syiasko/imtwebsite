@@ -1,9 +1,9 @@
+// Firebase now only serves the signage greeting (settings/greeting, read by
+// the TV app) and Analytics. Catalog data, auth and media moved to Supabase/R2.
 import { initializeApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
 import { getAnalytics, isSupported, logEvent } from "firebase/analytics";
-import { getAuth, signInAnonymously } from "firebase/auth";
 
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: "AIzaSyDdki2bvmzBwhVL3vW4OOmw9X7ScuLbwHo",
   authDomain: "imtwebsite-ddf59.firebaseapp.com",
   projectId: "imtwebsite-ddf59",
@@ -14,28 +14,6 @@ const firebaseConfig = {
 };
 
 export const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
-export const auth = getAuth(app);
-
-let authPromise = null;
-export const ensureAnonAuth = () => {
-  if (auth.currentUser) return Promise.resolve(auth.currentUser);
-  if (!authPromise) {
-    authPromise = signInAnonymously(auth)
-      .then((cred) => cred.user)
-      .catch((err) => {
-        authPromise = null;
-        const reason =
-          err?.code === "auth/admin-restricted-operation"
-            ? "Anonymous sign-in belum diaktifkan di Firebase Console (Authentication → Sign-in method → Anonymous)."
-            : err?.message || "Gagal sign-in anonymous.";
-        const wrapped = new Error(reason);
-        wrapped.code = err?.code;
-        throw wrapped;
-      });
-  }
-  return authPromise;
-};
 
 let analyticsPromise = null;
 const getAnalyticsLazy = async () => {

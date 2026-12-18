@@ -1,3 +1,5 @@
+import { useT } from "../context/LanguageContext";
+
 export default function MapEmbed({
   embedUrl,
   shareUrl,
@@ -5,6 +7,7 @@ export default function MapEmbed({
   height = 360,
   theme = "light",
 }) {
+  const { t } = useT();
   // Auto-build a Maps embed from the address with the location marked (`q=`).
   const src =
     embedUrl ||
@@ -19,8 +22,8 @@ export default function MapEmbed({
     ? "rounded-2xl overflow-hidden border border-slate-700/60 bg-slate-800 shadow-lg"
     : "rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm";
   const ctaClass = dark
-    ? "px-4 py-3 bg-slate-800 border-t border-slate-700/60 flex items-center justify-between text-sm text-slate-300"
-    : "px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-sm";
+    ? "px-4 py-3 bg-slate-800 border-t border-slate-700/60 flex justify-end text-sm"
+    : "px-4 py-3 bg-slate-50 border-t border-slate-200 flex justify-end text-sm";
   const linkClass = dark
     ? "font-semibold text-secondary-400 hover:text-secondary-300"
     : "font-semibold text-primary-600 hover:underline";
@@ -29,7 +32,7 @@ export default function MapEmbed({
     <div className={wrapperClass}>
       <iframe
         src={src}
-        title="Lokasi kami di Google Maps"
+        title={t("map.title")}
         width="100%"
         height={height}
         style={{ border: 0, display: "block" }}
@@ -39,16 +42,13 @@ export default function MapEmbed({
       />
       {shareUrl && (
         <div className={ctaClass}>
-          <span className={dark ? "text-slate-400" : "text-slate-600"}>
-            Buka langsung di Google Maps
-          </span>
           <a
             href={shareUrl}
             target="_blank"
             rel="noreferrer"
             className={linkClass}
           >
-            Buka peta →
+            {t("map.open")}
           </a>
         </div>
       )}

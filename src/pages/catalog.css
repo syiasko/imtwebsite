@@ -1,0 +1,368 @@
+/* Catalog sheets (src/pages/Catalog.jsx): landscape A4 at real size, so the
+   preview and the saved PDF match. Sizes are in mm/pt on purpose. */
+
+.cat-stack {
+  --cat-ink: #1d1d1f;
+  --cat-espresso: #463831;
+  --cat-blue: #00428f;
+  --cat-amber: #feae00;
+  --cat-row-a: #ebebeb;
+  --cat-row-b: #f7f7f7;
+  width: 297mm;
+  margin: 0 auto;
+  font-family: "Jost", "Inter", system-ui, sans-serif;
+  color: var(--cat-ink);
+}
+
+.cat-sheet {
+  position: relative;
+  width: 297mm;
+  height: 210mm;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.12), 0 8px 24px rgb(15 23 42 / 0.08);
+  margin-bottom: 10mm;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.cat-sheet a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cat-wordmark {
+  font-family: "Jost", "Inter", sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+/* Dark pages share one background image with the PDF (public/catalog/dark.jpg). */
+.cat-dark {
+  color: #fff;
+  background: #0c0e11 url("/catalog/dark.jpg") center / cover no-repeat;
+}
+
+.cat-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.cat-cover-emblem {
+  width: 34mm;
+  height: 34mm;
+}
+.cat-cover-wordmark {
+  margin-top: 4mm;
+  font-size: 66pt;
+  line-height: 0.9;
+  color: var(--cat-amber);
+}
+.cat-cover-sub {
+  margin-top: 2mm;
+  font-size: 9.5pt;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.cat-about {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 28mm 22mm;
+  text-align: center;
+}
+.cat-about-body h2 {
+  font-size: 15pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cat-about-body h2 {
+  margin-bottom: 5mm;
+}
+.cat-about-text {
+  font-size: 10pt;
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  white-space: pre-line;
+}
+
+.cat-contents-body {
+  position: absolute;
+  inset: 0 0 11mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.cat-contents-body h2 {
+  font-size: 15pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cat-blue);
+  margin-bottom: 6mm;
+}
+.cat-contents-body ol {
+  width: 95mm;
+}
+.cat-contents-body li a {
+  display: flex;
+  justify-content: space-between;
+  gap: 6mm;
+  padding: 1.2mm 0;
+  font-size: 9.5pt;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+.cat-contents-page {
+  width: 9mm;
+  font-variant-numeric: tabular-nums;
+}
+.cat-contents-emblem {
+  width: 26mm;
+  height: 26mm;
+  margin-top: 16mm;
+}
+
+/* Bottom band with wordmark and page number. */
+.cat-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 11mm;
+  padding: 0 14mm;
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  background: var(--cat-blue);
+  color: #fff;
+  font-size: 8.5pt;
+  text-transform: uppercase;
+}
+.cat-band .cat-wordmark {
+  font-size: 13pt;
+}
+.cat-band-sep {
+  opacity: 0.8;
+}
+.cat-band-center {
+  justify-content: center;
+}
+.cat-right .cat-band {
+  flex-direction: row-reverse;
+}
+
+/* Product pages */
+.cat-products {
+  display: flex;
+  flex-direction: column;
+  padding: 7mm 0 15mm;
+}
+.cat-pill {
+  align-self: flex-start;
+  padding: 2.4mm 12mm 2.4mm 14mm;
+  border-radius: 0 6mm 6mm 0;
+  background: var(--cat-espresso);
+  color: #fff;
+  font-size: 15pt;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.cat-right .cat-pill {
+  align-self: flex-end;
+  padding: 2.4mm 14mm 2.4mm 12mm;
+  border-radius: 6mm 0 0 6mm;
+}
+
+.cat-rows {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4mm;
+  padding: 4mm 14mm 0;
+}
+.cat-rows-single {
+  justify-content: center;
+  padding-bottom: 6mm;
+}
+
+/* Cards in a row share three grid rows (photo, name, specs) through subgrid,
+   so name bars line up whatever the number of spec lines. */
+.cat-row {
+  flex: 0 0 calc((100% - 4mm) / 2);
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-auto-flow: column;
+  justify-content: space-around;
+  column-gap: 8mm;
+}
+.cat-row-large {
+  grid-auto-columns: 110mm;
+}
+.cat-row-small {
+  grid-auto-columns: 80mm;
+}
+
+.cat-card {
+  grid-row: span 3;
+  display: grid;
+  grid-template-rows: subgrid;
+  min-height: 0;
+}
+
+.cat-photo {
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 1.5mm;
+}
+.cat-photo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.cat-name,
+.cat-specs {
+  width: 100%;
+  margin: 0 auto;
+}
+.cat-row-large .cat-name,
+.cat-row-large .cat-specs {
+  width: 82mm;
+}
+
+.cat-name {
+  display: block;
+  padding: 1.4mm 2mm;
+  background: var(--cat-espresso);
+  color: #fff !important;
+  font-size: 8pt;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1.25;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.cat-specs {
+  align-self: start;
+  border-collapse: collapse;
+  font-size: 7.5pt;
+  line-height: 1.3;
+}
+.cat-specs tr:nth-child(odd) {
+  background: var(--cat-row-a);
+}
+.cat-specs tr:nth-child(even) {
+  background: var(--cat-row-b);
+}
+.cat-specs th,
+.cat-specs td {
+  padding: 0.7mm 2mm;
+  vertical-align: top;
+  text-align: left;
+}
+.cat-specs th {
+  width: 36%;
+  font-weight: 500;
+}
+.cat-specs td {
+  border-left: 0.6mm solid #fff;
+}
+.cat-specs td span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cat-back {
+  padding: 14mm;
+}
+.cat-qr {
+  position: absolute;
+  right: 14mm;
+  top: 14mm;
+  text-align: center;
+  font-size: 6.5pt;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cat-qr-code {
+  margin-top: 1.5mm;
+  width: 26mm;
+  height: 26mm;
+  padding: 2mm;
+  background: #fff;
+}
+.cat-qr-code svg {
+  width: 100%;
+  height: 100%;
+}
+.cat-back-contact {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9mm;
+  text-align: center;
+  font-size: 8pt;
+  line-height: 1.6;
+}
+.cat-back-name {
+  font-size: 10pt;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cat-back-line {
+  display: flex;
+  justify-content: center;
+  gap: 7mm;
+  margin-top: 0.5mm;
+}
+.cat-back-line span {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.4mm;
+}
+.cat-icon {
+  width: 3.2mm;
+  height: 3.2mm;
+  flex: none;
+}
+.cat-back-site {
+  font-weight: 700;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 0;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  .cat-stack {
+    zoom: 1 !important;
+  }
+  .cat-sheet {
+    margin: 0;
+    box-shadow: none;
+    break-after: page;
+  }
+  .cat-sheet:last-child {
+    break-after: auto;
+  }
+}

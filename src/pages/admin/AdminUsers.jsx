@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useId, useMemo, useState } from "react";
 import { useData } from "../../context/DataContext";
+import { useAuth } from "../../context/AuthContext";
+import Field, { Label, inputClass } from "../../components/Field";
 import { ConfirmDialog } from "../../components/Modal";
-import { ADMIN_BASE_PATH, isCurrentAdmin } from "../Admin";
+import { AccessDenied, useIsAdmin } from "../Admin";
 
 const emptyDraft = {
   id: "",
@@ -13,41 +14,28 @@ const emptyDraft = {
 };
 
 export default function AdminUsers() {
-  if (!isCurrentAdmin()) {
+  const isAdmin = useIsAdmin();
+  if (!isAdmin) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center">
-        <p className="text-4xl">🔒</p>
-        <h2 className="mt-3 text-xl font-bold text-slate-900">
-          Akses dibatasi
-        </h2>
-        <p className="mt-2 text-sm text-slate-600 max-w-md mx-auto">
-          Hanya pengguna dengan role <strong>Admin</strong> yang dapat
-          mengelola pengguna. Hubungi administrator untuk perubahan akun.
-        </p>
-        <Link
-          to={ADMIN_BASE_PATH}
-          className="mt-6 inline-block px-5 py-2.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white font-semibold"
-        >
-          Kembali ke Ringkasan
-        </Link>
-      </div>
+      <AccessDenied>
+        Hanya pengguna dengan role <strong>Admin</strong> yang dapat
+        mengelola pengguna. Hubungi administrator untuk perubahan akun.
+      </AccessDenied>
     );
   }
   return <AdminUsersInner />;
 }
 
 function AdminUsersInner() {
-  const { users, upsertUser, deleteUser } = useData();
+  const { users, upsertUser, deleteUser, resetUserPassword } = useData();
   const [draft, setDraft] = useState(emptyDraft);
   const [error, setError] = useState("");
   const [savingMsg, setSavingMsg] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const roleId = useId();
+  const { uid: currentUserId } = useAuth();
 
   const editing = !!draft.id;
-  const currentUserId =
-    typeof window !== "undefined"
-      ? sessionStorage.getItem("imt-admin-user-id")
-      : null;
 
   const startEdit = (u) =>
     setDraft({
@@ -85,13 +73,28 @@ function AdminUsersInner() {
         setError("Password minimal 6 karakter.");
         return;
       }
+      if (!/^[a-z0-9._-]+$/.test(draft.username.trim().toLowerCase())) {
+        setError("Username hanya boleh huruf kecil, angka, titik, garis bawah, dan tanda hubung.");
+        return;
+      }
+      if (editing && draft.id === currentUserId && draft.role !== "admin") {
+        setError("Anda tidak bisa menurunkan role akun sendiri.");
+        return;
+      }
       if (editing && draft.password && draft.password.length < 6) {
         setError("Password baru minimal 6 karakter.");
         return;
       }
       await upsertUser(draft);
+      if (editing && draft.password) await resetUserPassword(draft.id, draft.password);
       setDraft(emptyDraft);
-      setSavingMsg(editing ? "User diperbarui." : "User ditambahkan.");
+      setSavingMsg(
+        editing
+          ? draft.password
+            ? "User diperbarui dan password diganti."
+            : "User diperbarui."
+          : "User ditambahkan."
+      );
       setTimeout(() => setSavingMsg(""), 2500);
     } catch (err) {
       setError(err.message || "Gagal menyimpan user.");
@@ -112,26 +115,21 @@ function AdminUsersInner() {
 
   return (
     <div className="grid lg:grid-cols-3 gap-8">
-      <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+      <div className="lg:col-span-2 min-w-0 bg-white rounded-2xl border border-slate-200 overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-          <div>
-            <h2 className="font-semibold text-slate-900">Daftar Pengguna</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              User yang dapat login & mengelola konten admin panel.
-            </p>
-          </div>
-          <span className="text-sm text-slate-500">
-            {users.length} pengguna
-          </span>
+          <h2 className="font-semibold text-slate-900">Daftar Pengguna</h2>
         </div>
 
+        <div className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
               <th className="text-left px-5 py-3">Username</th>
               <th className="text-left px-5 py-3">Nama</th>
               <th className="text-left px-5 py-3">Role</th>
-              <th className="px-5 py-3"></th>
+              <th className="px-5 py-3">
+                <span className="sr-only">Aksi</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200">
@@ -142,18 +140,20 @@ function AdminUsersInner() {
                     {u.username}
                   </p>
                   {u.id === currentUserId && (
-                    <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded mt-1 inline-block">
+                    <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded mt-1 inline-block">
                       Anda
                     </span>
                   )}
                 </td>
-                <td className="px-5 py-3 text-slate-700">{u.name || "—"}</td>
+                <td className="px-5 py-3 text-slate-700">
+                  {u.name || <span className="text-slate-500">Belum diisi</span>}
+                </td>
                 <td className="px-5 py-3">
-                  <span className="inline-block text-[11px] font-semibold uppercase tracking-wide text-primary-700 bg-primary-50 px-2 py-0.5 rounded">
+                  <span className="inline-block text-xs font-semibold text-primary-700 bg-primary-50 px-2 py-0.5 rounded">
                     {u.role || "admin"}
                   </span>
                 </td>
-                <td className="px-5 py-3 text-right">
+                <td className="px-5 py-3 text-right whitespace-nowrap">
                   <button
                     onClick={() => startEdit(u)}
                     className="text-sm font-medium text-primary-700 hover:underline mr-3"
@@ -163,7 +163,7 @@ function AdminUsersInner() {
                   <button
                     onClick={() => setConfirmDelete(u)}
                     disabled={u.id === currentUserId}
-                    className="text-sm font-medium text-slate-500 hover:text-primary-700 disabled:opacity-30 disabled:cursor-not-allowed"
+                    className="text-sm font-medium text-slate-600 hover:text-red-700 disabled:opacity-30 disabled:cursor-not-allowed"
                     title={
                       u.id === currentUserId
                         ? "Tidak bisa menghapus akun sendiri"
@@ -177,13 +177,15 @@ function AdminUsersInner() {
             ))}
             {users.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-5 py-10 text-center text-slate-500">
-                  Belum ada pengguna. Tambahkan user pertama di panel kanan.
+                <td colSpan={4} className="px-5 py-10 text-center text-slate-600">
+                  Belum ada pengguna. Tambahkan user pertama lewat form Tambah
+                  Pengguna.
                 </td>
               </tr>
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       <form
@@ -199,42 +201,53 @@ function AdminUsersInner() {
           required
           value={draft.username}
           onChange={(v) => setDraft({ ...draft, username: v })}
-          hint="Hanya huruf kecil, angka, dan tanda hubung. Otomatis lowercase."
+          disabled={editing}
+          autoComplete="off"
+          hint={
+            editing
+              ? "Username tidak bisa diganti."
+              : "Huruf kecil, angka, titik, garis bawah, atau tanda hubung."
+          }
         />
         <Field
           label="Nama Lengkap"
           value={draft.name}
           onChange={(v) => setDraft({ ...draft, name: v })}
+          autoComplete="off"
         />
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">
+          <Label htmlFor={roleId} hint="Admin: semua menu. Editor: kategori, kendaraan, pesan, dan Akses AI.">
             Role
-          </label>
+          </Label>
           <select
+            id={roleId}
             value={draft.role}
             onChange={(e) => setDraft({ ...draft, role: e.target.value })}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+            className={`${inputClass} bg-white`}
           >
-            <option value="admin">Admin (full access)</option>
-            <option value="editor">Editor (manage content)</option>
+            <option value="admin">Admin</option>
+            <option value="editor">Editor</option>
           </select>
         </div>
         <Field
-          label={editing ? "Password Baru (opsional)" : "Password"}
+          label={editing ? "Password baru (opsional)" : "Password"}
           type="password"
           required={!editing}
           value={draft.password}
           onChange={(v) => setDraft({ ...draft, password: v })}
-          hint={editing ? "Kosongkan jika tidak ingin mengganti password." : "Minimal 6 karakter."}
+          autoComplete="new-password"
+          minLength={6}
+          placeholder="Minimal 6 karakter"
+          hint={editing ? "Isi hanya untuk reset password user ini, lalu beri tahu password barunya." : undefined}
         />
 
         {error && (
-          <p className="text-sm text-primary-700 bg-primary-50 px-3 py-2 rounded">
+          <p role="alert" className="text-sm text-red-800 bg-red-50 border border-red-200 px-3 py-2 rounded">
             {error}
           </p>
         )}
         {savingMsg && (
-          <p className="text-sm text-emerald-700 bg-emerald-50 px-3 py-2 rounded">
+          <p role="status" className="text-sm text-emerald-800 bg-emerald-50 px-3 py-2 rounded">
             {savingMsg}
           </p>
         )}
@@ -260,10 +273,11 @@ function AdminUsersInner() {
 
       <ConfirmDialog
         open={!!confirmDelete}
+        tone="danger"
         title="Hapus Pengguna?"
         description={
           confirmDelete
-            ? `User "${confirmDelete.username}" akan dihapus dan tidak bisa login lagi. Tindakan ini tidak bisa dibatalkan.`
+            ? `User "${confirmDelete.username}" akan dihapus dan tidak bisa masuk panel lagi. Tindakan ini tidak bisa dibatalkan.`
             : ""
         }
         confirmLabel="Hapus"
@@ -275,22 +289,3 @@ function AdminUsersInner() {
   );
 }
 
-function Field({ label, value, onChange, type = "text", required, hint }) {
-  return (
-    <div>
-      <label className="block text-sm font-medium text-slate-700 mb-1">
-        {label}
-        {required && <span className="text-primary-600"> *</span>}
-      </label>
-      <input
-        type={type}
-        value={value || ""}
-        onChange={(e) => onChange(e.target.value)}
-        required={required}
-        autoComplete="off"
-        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
-      />
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
-    </div>
-  );
-}

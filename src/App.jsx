@@ -1,12 +1,14 @@
 import { useEffect } from "react";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import Home from "./pages/Home";
 import Products from "./pages/Products";
 import VehicleDetail from "./pages/VehicleDetail";
-import CatalogPrint from "./pages/CatalogPrint";
+import Catalog from "./pages/Catalog";
 import Contact from "./pages/Contact";
+import OAuthAuthorize from "./pages/OAuthAuthorize";
+import PhotoUpload from "./pages/PhotoUpload";
 import Admin, { ADMIN_BASE_PATH } from "./pages/Admin";
 import AdminCategories from "./pages/admin/AdminCategories";
 import AdminVehicles from "./pages/admin/AdminVehicles";
@@ -14,6 +16,8 @@ import AdminSettings from "./pages/admin/AdminSettings";
 import AdminUsers from "./pages/admin/AdminUsers";
 import AdminMessages from "./pages/admin/AdminMessages";
 import AdminGreeting from "./pages/admin/AdminGreeting";
+import AdminAccount from "./pages/admin/AdminAccount";
+import AdminAiAccess from "./pages/admin/AdminAiAccess";
 import ToastViewport from "./components/Toast";
 import { trackPageView } from "./firebase/config";
 import { useT } from "./context/LanguageContext";
@@ -51,8 +55,11 @@ export default function App() {
           <Route path="/produk" element={<Products />} />
           <Route path="/produk/kategori/:slug" element={<Products />} />
           <Route path="/produk/:slug" element={<VehicleDetail />} />
-          <Route path="/katalog-cetak" element={<CatalogPrint />} />
+          <Route path="/katalog" element={<Catalog />} />
+          <Route path="/katalog-cetak" element={<Navigate to="/katalog" replace />} />
           <Route path="/kontak" element={<Contact />} />
+          <Route path="/oauth/authorize" element={<OAuthAuthorize />} />
+          <Route path="/unggah-foto" element={<PhotoUpload />} />
           <Route path={ADMIN_BASE_PATH} element={<Admin />}>
             <Route path="kategori" element={<AdminCategories />} />
             <Route path="kendaraan" element={<AdminVehicles />} />
@@ -60,6 +67,8 @@ export default function App() {
             <Route path="greeting" element={<AdminGreeting />} />
             <Route path="pengaturan" element={<AdminSettings />} />
             <Route path="pengguna" element={<AdminUsers />} />
+            <Route path="akun" element={<AdminAccount />} />
+            <Route path="akses-ai" element={<AdminAiAccess />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

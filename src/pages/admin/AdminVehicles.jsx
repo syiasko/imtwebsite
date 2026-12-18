@@ -1,9 +1,13 @@
-import { useMemo, useState, useRef } from "react";
+import { useId, useMemo, useState, useRef } from "react";
 import { useData } from "../../context/DataContext";
 import { useToast } from "../../context/ToastContext";
-import { compressImage, formatBytes } from "../../utils/imageCompression";
-
-const MAX_IMAGES = 10;
+import Field, { Label, inputClass } from "../../components/Field";
+import InfoTip from "../../components/InfoTip";
+import { ConfirmDialog } from "../../components/Modal";
+import { formatBytes, preparePhoto } from "../../utils/imageCompression";
+import { uploadPhoto } from "../../lib/api";
+import { MAX_PHOTOS as MAX_IMAGES, smallUrl } from "../../lib/media";
+import { MEDIA_BASE_URL } from "../../lib/supabase";
 
 const emptyDraft = {
   id: "",
@@ -22,6 +26,7 @@ export default function AdminVehicles() {
   const toast = useToast();
   const [draft, setDraft] = useState(emptyDraft);
   const [filterCat, setFilterCat] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(null);
   const tableRef = useRef(null);
   const formRef = useRef(null);
 
@@ -78,18 +83,24 @@ export default function AdminVehicles() {
     return saved;
   };
 
-  const onDelete = (v) => {
-    if (!window.confirm(`Hapus unit "${v.name}"?`)) return;
-    deleteVehicle(v.id);
-    if (draft.id === v.id) startNew();
-    toast.info(`Unit "${v.name}" dihapus.`);
+  const onDeleteConfirm = async () => {
+    const v = confirmDelete;
+    setConfirmDelete(null);
+    if (!v) return;
+    try {
+      await deleteVehicle(v);
+      if (draft.id === v.id) startNew();
+      toast.info(`Unit "${v.name}" dihapus.`);
+    } catch (err) {
+      toast.error("Gagal menghapus unit: " + (err?.message || ""));
+    }
   };
 
   return (
     <div className="grid xl:grid-cols-5 gap-8">
       <div
         ref={tableRef}
-        className="xl:col-span-3 bg-white rounded-2xl border border-slate-200 overflow-hidden"
+        className="xl:col-span-3 min-w-0 bg-white rounded-2xl border border-slate-200 overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
           <h2 className="font-semibold text-slate-900">Daftar Kendaraan</h2>
@@ -97,7 +108,8 @@ export default function AdminVehicles() {
             <select
               value={filterCat}
               onChange={(e) => setFilterCat(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+              aria-label="Filter kategori"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             >
               <option value="">Semua kategori</option>
               {categories.map((c) => (
@@ -109,7 +121,7 @@ export default function AdminVehicles() {
             <button
               type="button"
               onClick={startNew}
-              className="px-3 py-1.5 rounded-lg bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700"
+              className="px-3 py-2 rounded-lg bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 whitespace-nowrap"
             >
               + Tambah Unit
             </button>
@@ -124,15 +136,22 @@ export default function AdminVehicles() {
                 draft.id === v.id ? "bg-primary-50/40" : ""
               }`}
             >
-              <img
-                src={v.images?.[0]}
-                alt=""
-                className="h-16 w-20 rounded-lg object-cover bg-slate-100 flex-shrink-0"
-              />
+              {v.thumbs?.[0] ? (
+                <img
+                  src={v.thumbs[0]}
+                  loading="lazy"
+                  alt=""
+                  className="h-16 w-20 rounded-lg object-cover bg-slate-100 flex-shrink-0"
+                />
+              ) : (
+                <div className="h-16 w-20 rounded-lg bg-slate-100 flex-shrink-0 grid place-items-center text-center text-xs text-slate-600">
+                  Tanpa foto
+                </div>
+              )}
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-slate-900 truncate">{v.name}</p>
-                <p className="text-xs text-slate-500">
-                  {categoryById[v.categoryId]?.name || "—"} •{" "}
+                <p className="text-xs text-slate-600">
+                  {categoryById[v.categoryId]?.name || "Tanpa kategori"} •{" "}
                   {v.images?.length || 0} foto •{" "}
                   {Object.keys(v.specs || {}).length} spesifikasi
                 </p>
@@ -150,8 +169,8 @@ export default function AdminVehicles() {
                   Ubah
                 </button>
                 <button
-                  onClick={() => onDelete(v)}
-                  className="text-sm text-slate-500 hover:text-primary-700"
+                  onClick={() => setConfirmDelete(v)}
+                  className="text-sm text-slate-600 hover:text-red-700"
                 >
                   Hapus
                 </button>
@@ -159,8 +178,10 @@ export default function AdminVehicles() {
             </li>
           ))}
           {filtered.length === 0 && (
-            <li className="px-5 py-12 text-center text-slate-500">
-              Belum ada unit pada filter ini.
+            <li className="px-5 py-12 text-center text-slate-600">
+              {vehicles.length === 0
+                ? "Belum ada unit. Klik + Tambah Unit untuk menambahkan unit pertama."
+                : "Belum ada unit di kategori ini."}
             </li>
           )}
         </ul>
@@ -175,6 +196,21 @@ export default function AdminVehicles() {
         onSave={onSave}
         onCancel={cancelEdit}
         formRef={formRef}
+      />
+
+      <ConfirmDialog
+        open={!!confirmDelete}
+        tone="danger"
+        title="Hapus Unit?"
+        description={
+          confirmDelete
+            ? `Unit "${confirmDelete.name}" beserta foto dan spesifikasinya akan dihapus permanen.`
+            : ""
+        }
+        confirmLabel="Hapus"
+        cancelLabel="Batal"
+        onConfirm={onDeleteConfirm}
+        onCancel={() => setConfirmDelete(null)}
       />
     </div>
   );
@@ -195,6 +231,9 @@ function VehicleForm({
   const [feature, setFeature] = useState("");
   const [pending, setPending] = useState([]);
   const [saving, setSaving] = useState(false);
+  const ids = {
+    category: useId(),
+  };
 
   const totalImages = draft.images.length + pending.length;
   const slotsLeft = MAX_IMAGES - totalImages;
@@ -229,22 +268,22 @@ function VehicleForm({
     await Promise.all(
       entries.map(async (entry) => {
         try {
-          const result = await compressImage(entry.file, {
-            onProgress: (p) =>
-              setPending((prev) =>
-                prev.map((x) =>
-                  x.tempId === entry.tempId ? { ...x, progress: p } : x
-                )
-              ),
-          });
+          const setProgress = (p) =>
+            setPending((prev) =>
+              prev.map((x) => (x.tempId === entry.tempId ? { ...x, progress: p } : x))
+            );
+          setProgress(10);
+          const photo = await preparePhoto(entry.file);
+          setProgress(50);
+          const url = await uploadPhoto(draft.id || "new", photo.full, photo.small);
           setDraft((prev) => ({
             ...prev,
-            images: [...prev.images, result.dataUrl],
+            images: [...prev.images, url],
           }));
           setPending((prev) => prev.filter((x) => x.tempId !== entry.tempId));
-          if (result.compressed) {
+          if (photo.originalSize > photo.finalSize) {
             toast.info(
-              `${entry.name}: ${formatBytes(result.originalSize)} → ${formatBytes(result.finalSize)}.`,
+              `${entry.name} dikompres dari ${formatBytes(photo.originalSize)} ke ${formatBytes(photo.finalSize)}.`,
               { duration: 4500 }
             );
           }
@@ -352,39 +391,32 @@ function VehicleForm({
           <button
             type="button"
             onClick={onCancel}
-            className="text-sm text-slate-500 hover:text-slate-900"
+            className="text-sm text-slate-600 hover:text-slate-900"
           >
             Batal edit
           </button>
         )}
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 mb-1">
-          Nama Unit *
-        </label>
-        <input
-          type="text"
-          value={draft.name}
-          onChange={(e) => setDraft((p) => ({ ...p, name: e.target.value }))}
-          required
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
-        />
-      </div>
+      <Field
+        label="Nama Unit"
+        required
+        value={draft.name}
+        onChange={(v) => setDraft((p) => ({ ...p, name: v }))}
+      />
 
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-1">
-          Kategori *
-        </label>
+        <Label htmlFor={ids.category} required>Kategori</Label>
         <select
+          id={ids.category}
           value={draft.categoryId}
           onChange={(e) =>
             setDraft((p) => ({ ...p, categoryId: e.target.value }))
           }
           required
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+          className={`${inputClass} bg-white`}
         >
-          <option value="">— Pilih Kategori —</option>
+          <option value="">Pilih kategori</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -393,61 +425,37 @@ function VehicleForm({
         </select>
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 mb-1">
-          Tagline Singkat
-        </label>
-        <input
-          type="text"
-          value={draft.tagline}
-          onChange={(e) => setDraft((p) => ({ ...p, tagline: e.target.value }))}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-slate-700 mb-1">
-          Deskripsi
-        </label>
-        <textarea
-          rows="4"
-          value={draft.description}
-          onChange={(e) =>
-            setDraft((p) => ({ ...p, description: e.target.value }))
-          }
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-slate-700 mb-1">
-          URL Video YouTube
-        </label>
-        <input
-          type="url"
-          value={draft.youtubeUrl || ""}
-          onChange={(e) =>
-            setDraft((p) => ({ ...p, youtubeUrl: e.target.value }))
-          }
-          placeholder="https://www.youtube.com/watch?v=XXXXXXXX"
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
-        />
-        <p className="mt-1 text-xs text-slate-500">
-          Video akan tampil di slideshow detail unit (signage & web). Kosongkan
-          jika tidak ada video.
-        </p>
-      </div>
+      <Field
+        label="Tagline Singkat"
+        value={draft.tagline}
+        onChange={(v) => setDraft((p) => ({ ...p, tagline: v }))}
+      />
+      <Field
+        label="Deskripsi"
+        rows="4"
+        value={draft.description}
+        onChange={(v) => setDraft((p) => ({ ...p, description: v }))}
+      />
+      <Field
+        label="URL Video YouTube"
+        type="url"
+        value={draft.youtubeUrl}
+        onChange={(v) => setDraft((p) => ({ ...p, youtubeUrl: v }))}
+        placeholder="https://www.youtube.com/watch?v=..."
+        hint="Opsional. Tampil di slideshow detail unit (web dan signage)."
+      />
 
       <div>
         <div className="flex items-center justify-between mb-2">
-          <label className="block text-sm font-medium text-slate-700">
+          <p className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
             Foto Slideshow
-          </label>
+            <InfoTip>Bisa pilih beberapa sekaligus; dikecilkan otomatis ke 1600 px. Foto pertama jadi cover.</InfoTip>
+          </p>
           <span
             className={`text-xs font-semibold ${
               totalImages >= MAX_IMAGES
                 ? "text-secondary-700"
-                : "text-slate-500"
+                : "text-slate-600"
             }`}
           >
             {totalImages} / {MAX_IMAGES}
@@ -462,15 +470,15 @@ function VehicleForm({
                 className="relative aspect-[4/3] rounded-md overflow-hidden border border-slate-200 bg-slate-100"
               >
                 <img
-                  src={src}
+                  src={smallUrl(MEDIA_BASE_URL, src)}
                   alt={`Foto ${i + 1}`}
                   className="w-full h-full object-cover"
                 />
                 <button
                   type="button"
                   onClick={() => removeImage(i)}
-                  className="absolute top-1 right-1 h-6 w-6 rounded-full bg-slate-900/80 text-white text-xs grid place-items-center hover:bg-slate-900"
-                  aria-label="Hapus foto"
+                  className="absolute top-1 right-1 h-8 w-8 rounded-full bg-slate-900/80 text-white text-sm grid place-items-center hover:bg-slate-900"
+                  aria-label={`Hapus foto ${i + 1}`}
                 >
                   ×
                 </button>
@@ -489,24 +497,25 @@ function VehicleForm({
         <div className="mt-3 flex flex-wrap gap-2 items-center">
           {slotsLeft > 0 && (
             <>
+              {/* sr-only (not display:none) keeps the file input reachable by Tab */}
               <label
-                className={`cursor-pointer text-sm font-medium px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 ${
+                className={`cursor-pointer text-sm font-medium px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 focus-within:ring-2 focus-within:ring-primary-600 ${
                   isUploading ? "opacity-60" : ""
                 }`}
               >
-                📷 Upload Foto ({slotsLeft} slot tersisa)
+                Upload Foto
                 <input
                   type="file"
                   accept="image/*"
                   multiple
                   onChange={onFileInputChange}
-                  className="hidden"
+                  className="sr-only"
                 />
               </label>
               <button
                 type="button"
                 onClick={addImageUrl}
-                className="text-sm font-medium px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50"
+                className="text-sm font-medium px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50"
               >
                 + dari URL
               </button>
@@ -514,22 +523,16 @@ function VehicleForm({
           )}
           {slotsLeft <= 0 && (
             <p className="text-xs text-secondary-700 bg-secondary-50 border border-secondary-200 rounded px-3 py-2">
-              Sudah mencapai batas maksimal {MAX_IMAGES} foto. Hapus salah
-              satu untuk mengganti.
+              Batas {MAX_IMAGES} foto tercapai. Hapus satu untuk mengganti.
             </p>
           )}
         </div>
-        <p className="mt-1.5 text-xs text-slate-500">
-          Bulk upload didukung — pilih beberapa foto sekaligus. Foto besar
-          otomatis dikompres agar 10 foto muat dalam 1 dokumen Firestore (free
-          tier, limit 1 MB/dok).
-        </p>
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-1">
+        <p className="block text-sm font-medium text-slate-700 mb-1">
           Spesifikasi
-        </label>
+        </p>
         <ul className="space-y-1 mb-2">
           {Object.entries(draft.specs).map(([k, v]) => (
             <li
@@ -537,14 +540,14 @@ function VehicleForm({
               className="flex items-center justify-between gap-2 text-sm bg-slate-50 rounded px-3 py-1.5"
             >
               <span>
-                <span className="text-slate-500">{k}:</span>{" "}
+                <span className="text-slate-600">{k}:</span>{" "}
                 <span className="font-medium text-slate-800">{v}</span>
               </span>
               <button
                 type="button"
                 onClick={() => removeSpec(k)}
-                className="text-slate-400 hover:text-primary-700"
-                aria-label="Hapus spesifikasi"
+                className="h-8 w-8 -my-1 grid place-items-center rounded text-slate-600 hover:text-red-700 hover:bg-red-50"
+                aria-label={`Hapus spesifikasi ${k}`}
               >
                 ×
               </button>
@@ -554,6 +557,7 @@ function VehicleForm({
         <div className="grid grid-cols-5 gap-2">
           <input
             type="text"
+            aria-label="Nama spesifikasi"
             placeholder="Nama (mis. Chassis)"
             value={specKey}
             onChange={(e) => setSpecKey(e.target.value)}
@@ -561,6 +565,7 @@ function VehicleForm({
           />
           <input
             type="text"
+            aria-label="Nilai spesifikasi"
             placeholder="Nilai (mis. Hino 110)"
             value={specVal}
             onChange={(e) => setSpecVal(e.target.value)}
@@ -569,6 +574,7 @@ function VehicleForm({
           <button
             type="button"
             onClick={addSpec}
+            aria-label="Tambah spesifikasi"
             className="rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-700"
           >
             +
@@ -577,9 +583,9 @@ function VehicleForm({
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-1">
+        <p className="block text-sm font-medium text-slate-700 mb-1">
           Fitur Unggulan
-        </label>
+        </p>
         <ul className="space-y-1 mb-2">
           {draft.features.map((f, i) => (
             <li
@@ -590,8 +596,8 @@ function VehicleForm({
               <button
                 type="button"
                 onClick={() => removeFeature(i)}
-                className="text-slate-400 hover:text-primary-700"
-                aria-label="Hapus fitur"
+                className="h-8 w-8 -my-1 grid place-items-center rounded text-slate-600 hover:text-red-700 hover:bg-red-50"
+                aria-label={`Hapus fitur ${f}`}
               >
                 ×
               </button>
@@ -601,6 +607,7 @@ function VehicleForm({
         <div className="flex gap-2">
           <input
             type="text"
+            aria-label="Fitur unggulan baru"
             placeholder="Contoh: Lampu strobo LED"
             value={feature}
             onChange={(e) => setFeature(e.target.value)}
@@ -615,6 +622,7 @@ function VehicleForm({
           <button
             type="button"
             onClick={addFeature}
+            aria-label="Tambah fitur"
             className="rounded-lg bg-slate-900 text-white text-sm font-semibold px-3 hover:bg-slate-700"
           >
             +
@@ -646,15 +654,15 @@ function PendingTile({ pending, onDismiss }) {
       <div className="text-center px-2">
         {error ? (
           <>
-            <p className="text-2xl">⚠️</p>
-            <p className="text-[10px] text-primary-700 font-medium mt-1 line-clamp-2">
+            <p className="text-xs font-semibold text-red-700">Gagal</p>
+            <p className="text-xs text-red-700 mt-1 line-clamp-2">
               {error}
             </p>
           </>
         ) : (
           <>
             <Spinner />
-            <p className="text-[10px] text-slate-500 font-medium mt-1 line-clamp-1">
+            <p className="text-xs text-slate-600 mt-1 line-clamp-1">
               {name}
             </p>
             <div className="mt-1.5 h-1 w-16 mx-auto bg-slate-200 rounded-full overflow-hidden">
@@ -663,7 +671,7 @@ function PendingTile({ pending, onDismiss }) {
                 style={{ width: `${Math.min(100, Math.round(progress))}%` }}
               />
             </div>
-            <p className="text-[10px] text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-600 mt-0.5">
               {Math.round(progress)}%
             </p>
           </>
@@ -672,8 +680,8 @@ function PendingTile({ pending, onDismiss }) {
       <button
         type="button"
         onClick={onDismiss}
-        className="absolute top-1 right-1 h-6 w-6 rounded-full bg-slate-900/80 text-white text-xs grid place-items-center hover:bg-slate-900"
-        aria-label="Batalkan"
+        className="absolute top-1 right-1 h-8 w-8 rounded-full bg-slate-900/80 text-white text-sm grid place-items-center hover:bg-slate-900"
+        aria-label={`Batalkan ${name}`}
       >
         ×
       </button>
