@@ -164,11 +164,9 @@ onSnapshot(doc(getFirestore(app), "signals", "catalog"), async (s) => {
 });
 ```
 
-Sisa pindahan (sekali): bawa password staf dari situs lama
-(`scripts/use-live-passwords.mjs --apply`), lalu hapus salinan lama di
-Firestore (`scripts/cleanup-firestore-legacy.mjs --catalog`, dry run, lalu
-`--apply`). Urutannya penting: skrip pertama membaca koleksi `users` yang
-dihapus skrip kedua.
+Pindahan dari Firestore selesai (18 Desember 2026): Firestore kini hanya
+berisi `settings/greeting` dan `signals/catalog`. Skrip migrasinya ada di
+riwayat git.
 
 ### Pencegahan lonjakan traffic di kode
 
@@ -206,7 +204,6 @@ api/                 fungsi Vercel: catalog.js, signage.js, catalog-changed.js, 
                      admin-users.js, greeting.js, mcp.js
 server/              helper server: Supabase service client, R2, greeting, akun
 mcp/tools.mjs        tools MCP (dipakai api/mcp.js)
-scripts/             migrasi Firestore -> Supabase + R2
 supabase/migrations/ skema + RLS
 src/
   lib/               supabase.js (client), api.js (akses data), catalogSync.js
